@@ -7,6 +7,8 @@ import type { Appointment } from '../calc/types';
 import { payDebt } from '../app/actions';
 import { shortDate, todayIso } from '../app/dates';
 import { monthTitle } from '../app/month';
+import { openPlanId, tab } from '../app/nav';
+import { plansForecast } from '../app/plans';
 import { commit, data } from '../app/store';
 import { MoneyInput } from '../ui/MoneyInput';
 import { Sheet } from '../ui/Sheet';
@@ -28,6 +30,7 @@ export function SummaryScreen() {
   const ranking = serviceRanking(d.services);
   const topRate = Math.max(1, ...ranking.map((r) => r.perHour));
   const owed = debtors(d);
+  const forecast = plansForecast(d);
   const [paying, setPaying] = useState<Appointment | null>(null);
   const serviceName = (id: string) => d.services.find((s) => s.id === id)?.name ?? 'Услуга удалена';
   const coveredPct = cov.fixedMonthly > 0 ? Math.max(0, Math.min(100, (cov.earned / cov.fixedMonthly) * 100)) : 100;
@@ -91,6 +94,24 @@ export function SummaryScreen() {
           {cov.shiftsAhead > 0 ? ' Впереди ещё ' + shiftsWord(cov.shiftsAhead) + '.' : ''}
         </p>
       </section>
+
+      {forecast.booked + forecast.unbooked > 0 && (
+        <section class="panel">
+          <h2>По планам впереди {rub(forecast.booked + forecast.unbooked)}</h2>
+          <div class="meter">
+            <i style={{ width: (forecast.booked / (forecast.booked + forecast.unbooked)) * 100 + '%' }} />
+          </div>
+          <p class="hint">
+            Записано на даты {rub(forecast.booked)}, ещё не записано {rub(forecast.unbooked)}
+            {forecast.waiting > 0 ? ' — пациентов ждут записи: ' + forecast.waiting : ''}. В «Чистыми» не входит, пока пациент не заплатил.
+          </p>
+          {forecast.waiting > 0 && (
+            <button type="button" class="btn btn-ghost" style={{ marginTop: 10 }} onClick={() => { openPlanId.value = null; tab.value = 'plans'; scrollTo(0, 0); }}>
+              Открыть планы
+            </button>
+          )}
+        </section>
+      )}
 
       {ranking.length > 0 && (
         <section class="panel">

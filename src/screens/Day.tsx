@@ -1,6 +1,5 @@
 // Экран «День»: сколько чистыми, записи на день и действия с ними.
 
-import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import { addDays, day, debt, isShift, paid, rub } from '../calc/calc';
 import type { AppData, Appointment } from '../calc/types';
@@ -17,7 +16,8 @@ import {
   toggleShift,
   whatsappUrl,
 } from '../app/actions';
-import { tab } from '../app/nav';
+import { dayDate, goToPlan, tab } from '../app/nav';
+import { planOfAppointment, teethLabel } from '../app/plans';
 import { dayTitle, longDate, shortDate, todayIso, weekdayShort, whenPhrase } from '../app/dates';
 import { commit, data, replaceAll, showToast } from '../app/store';
 import { demoData } from '../dev/demo';
@@ -26,7 +26,7 @@ import { MoneyInput } from '../ui/MoneyInput';
 import { Sheet } from '../ui/Sheet';
 
 /** Выбранный день. Хранится вне экрана, чтобы не сбрасываться при переходе по вкладкам. */
-const currentDate = signal(todayIso());
+const currentDate = dayDate;
 
 type SheetState =
   | { kind: 'accept' | 'confirm' | 'move' | 'edit'; id: string }
@@ -165,6 +165,7 @@ export function DayScreen() {
               key={a.id}
               a={a}
               service={serviceName(d, a.serviceId)}
+              plan={planOfAppointment(d, a)}
               isNext={a.id === nextId}
               onOpen={() => setSheet({ kind: 'edit', id: a.id })}
               onAccept={() => setSheet({ kind: 'accept', id: a.id })}
@@ -236,6 +237,7 @@ export function DayScreen() {
 interface CardProps {
   a: Appointment;
   service: string;
+  plan: ReturnType<typeof planOfAppointment>;
   isNext: boolean;
   onOpen: () => void;
   onAccept: () => void;
@@ -244,7 +246,7 @@ interface CardProps {
   onRemind: () => void;
 }
 
-function AppointmentCard({ a, service, isNext, onOpen, onAccept, onConfirm, onMove, onRemind }: CardProps) {
+function AppointmentCard({ a, service, plan, isNext, onOpen, onAccept, onConfirm, onMove, onRemind }: CardProps) {
   const isOpen = a.status === 'wait' || a.status === 'ok';
   const cls = ['card', isNext && 'next', a.status === 'done' && 'past', a.status === 'no' && 'cancelled'].filter(Boolean).join(' ');
   let status = STATUS[a.status];
@@ -267,6 +269,11 @@ function AppointmentCard({ a, service, isNext, onOpen, onAccept, onConfirm, onMo
           </span>
           <span class={'status status-' + a.status} style={{ display: 'block' }}>{status}</span>
         </button>
+        {plan && (
+          <button type="button" class="plan-link" onClick={() => goToPlan(plan.plan.id)}>
+            План: этап {plan.index + 1} из {plan.plan.steps.length} · {teethLabel(plan.step.teeth)} ›
+          </button>
+        )}
         {owed > 0 && <span class="chip-debt">Долг {rub(owed)}</span>}
         {isOpen && (
           <div class="btn-row">

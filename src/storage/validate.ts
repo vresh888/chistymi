@@ -2,7 +2,7 @@
 // Цель — не пустить в приложение битые данные, которые сломают расчёты.
 
 import { defaultServices } from '../app/priceList';
-import type { AppData, Appointment, AppointmentStatus, MonthlyExpense, Payment, Service, Settings } from '../calc/types';
+import type { AppData, Appointment, AppointmentStatus, MonthlyExpense, Payment, Plan, PlanStep, Service, Settings } from '../calc/types';
 
 /** Начальные данные для нового телефона: условия врача и услуги с его сайта, без пациентов. */
 export function emptyData(): AppData {
@@ -11,6 +11,7 @@ export function emptyData(): AppData {
     services: defaultServices(),
     appointments: [],
     shifts: [],
+    plans: [],
   };
 }
 
@@ -102,9 +103,33 @@ function appointment(x: unknown): Appointment {
   };
   const phone = optStr(x, 'phone', w);
   const comment = optStr(x, 'comment', w);
+  const planStepId = optStr(x, 'planStepId', w);
   if (phone !== undefined) a.phone = phone;
   if (comment !== undefined) a.comment = comment;
+  if (planStepId !== undefined) a.planStepId = planStepId;
   return a;
+}
+
+function planStep(x: unknown): PlanStep {
+  if (!isObj(x)) fail('этап плана');
+  const w = 'этап плана';
+  const teeth = str(x, 'teeth', w);
+  if (!teeth.trim()) fail(w + ': teeth');
+  return { id: str(x, 'id', w), serviceId: str(x, 'serviceId', w), teeth, price: num(x, 'price', w) };
+}
+
+function plan(x: unknown): Plan {
+  if (!isObj(x)) fail('план');
+  const w = 'план';
+  const p: Plan = {
+    id: str(x, 'id', w),
+    patient: str(x, 'patient', w),
+    created: str(x, 'created', w, DATE),
+    steps: arr(x, 'steps', w).map(planStep),
+  };
+  const phone = optStr(x, 'phone', w);
+  if (phone !== undefined) p.phone = phone;
+  return p;
 }
 
 /** Проверяет и возвращает чистую копию данных. Лишние поля отбрасываются. */
@@ -119,5 +144,7 @@ export function validateData(x: unknown): AppData {
     services: arr(x, 'services', 'услуги').map(service),
     appointments: arr(x, 'appointments', 'записи').map(appointment),
     shifts: [...new Set(shifts)].sort(),
+    // Планов нет в данных первой версии — тогда пусто.
+    plans: x.plans === undefined ? [] : arr(x, 'plans', 'планы').map(plan),
   };
 }

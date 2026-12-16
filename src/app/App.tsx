@@ -5,14 +5,16 @@ import { SettingsScreen } from '../screens/Settings';
 import { ShiftsScreen } from '../screens/Shifts';
 import { SummaryScreen } from '../screens/Summary';
 import { needsBackup } from '../storage/backup';
-import { IconDay, IconServices, IconSettings, IconShifts, IconSummary } from '../ui/icons';
+import { PlansScreen } from '../screens/Plans';
+import { IconDay, IconPlans, IconServices, IconSettings, IconShifts, IconSummary } from '../ui/icons';
 import { Toast } from '../ui/Toast';
-import { tab, type Tab } from './nav';
+import { openPlanId, tab, type Tab } from './nav';
 import { data, loadError, meta } from './store';
 
 const TABS: { id: Tab; label: string; Icon: ComponentType }[] = [
   { id: 'day', label: 'День', Icon: IconDay },
   { id: 'shifts', label: 'Смены', Icon: IconShifts },
+  { id: 'plans', label: 'Планы', Icon: IconPlans },
   { id: 'summary', label: 'Итоги', Icon: IconSummary },
   { id: 'services', label: 'Услуги', Icon: IconServices },
   { id: 'settings', label: 'Настройки', Icon: IconSettings },
@@ -37,6 +39,7 @@ export function App() {
       <main>
         {current === 'day' && <DayScreen />}
         {current === 'shifts' && <ShiftsScreen />}
+        {current === 'plans' && <PlansScreen />}
         {current === 'summary' && <SummaryScreen />}
         {current === 'services' && <ServicesScreen />}
         {current === 'settings' && <SettingsScreen />}
@@ -49,6 +52,8 @@ export function App() {
               class="tab"
               aria-current={current === id ? 'page' : undefined}
               onClick={() => {
+                // Повторное нажатие на «Планы» возвращает к списку планов.
+                if (id === 'plans' && current === 'plans') openPlanId.value = null;
                 tab.value = id;
                 scrollTo(0, 0);
               }}

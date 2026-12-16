@@ -18,6 +18,9 @@ export const IconDay = () => (
 export const IconShifts = () => (
   <svg {...base}><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
 );
+export const IconPlans = () => (
+  <svg {...base}><rect x="5" y="4" width="14" height="17" rx="3" /><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3" /></svg>
+);
 export const IconSummary = () => (
   <svg {...base}><path d="M5 20V11M12 20V5M19 20v-6" /></svg>
 );

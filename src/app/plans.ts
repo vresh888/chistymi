@@ -1,0 +1,251 @@
+// Планы лечения: этапы с зубами и ценой, запись этапа в календарь, что сделано и сколько впереди.
+// Сделан этап или записан — не хранится отдельно, а видно по записи в календаре (planStepId),
+// поэтому перенос, отмена и «Принял» на экране «День» сразу видны в плане.
+
+import { paid } from '../calc/calc';
+import type { AppData, Appointment, IsoDate, Plan, PlanStep } from '../calc/types';
+import { addAppointment, newId } from './actions';
+
+// ---------- Зубы ----------
+
+export const JAWS = ['весь рот', 'верхняя челюсть', 'нижняя челюсть'] as const;
+
+/** Постоянные 11–48, молочные 51–85. */
+const isTooth = (n: string) => /^[1-4][1-8]$/.test(n) || /^[5-8][1-5]$/.test(n);
+
+export type TeethCheck = { ok: true; value: string } | { ok: false; error: string };
+
+/** Проверить и привести к виду '26' или '31, 32, 41'. Пусто — ошибка: зуб обязателен. */
+export function parseTeeth(input: string): TeethCheck {
+  const t = input.trim().toLowerCase();
+  if (!t) return { ok: false, error: 'Укажите зуб' };
+  const jaw = JAWS.find((j) => j === t);
+  if (jaw) return { ok: true, value: jaw };
+  const parts = t.split(/[\s,;.]+/).filter(Boolean);
+  const bad = parts.find((p) => !isTooth(p));
+  if (bad) return { ok: false, error: '«' + bad + '» не похоже на номер зуба: 11–48, молочные 51–85' };
+  return { ok: true, value: [...new Set(parts)].join(', ') };
+}
+
+export const teethLabel = (teeth: string) => ((JAWS as readonly string[]).includes(teeth) ? teeth : 'зуб ' + teeth);
+
+// ---------- Что с этапом ----------
+
+export type StepState =
+  | { kind: 'done'; a: Appointment }
+  | { kind: 'booked'; a: Appointment }
+  | { kind: 'none' };
+
+export function stepState(data: AppData, stepId: string): StepState {
+  const linked = data.appointments.filter((a) => a.planStepId === stepId);
+  const done = linked.filter((a) => a.status === 'done').sort((x, y) => y.date.localeCompare(x.date))[0];
+  if (done) return { kind: 'done', a: done };
+  const booked = linked
+    .filter((a) => a.status === 'wait' || a.status === 'ok')
+    .sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time))[0];
+  if (booked) return { kind: 'booked', a: booked };
+  return { kind: 'none' };
+}
+
+export interface PlanSummary {
+  total: number;
+  paid: number;
+  /** Всего − оплачено (сюда входят и долги по сделанным этапам). */
+  remaining: number;
+  done: number;
+  steps: number;
+  /** Ближайший записанный визит. */
+  next?: Appointment;
+  /** Есть несделанные этапы, но ни один не записан. */
+  needsBooking: boolean;
+  complete: boolean;
+}
+
+export function planSummary(data: AppData, plan: Plan): PlanSummary {
+  let total = 0;
+  let got = 0;
+  let done = 0;
+  let next: Appointment | undefined;
+  let undone = 0;
+  for (const s of plan.steps) {
+    total += s.price;
+    for (const a of data.appointments) if (a.planStepId === s.id) got += paid(a);
+    const st = stepState(data, s.id);
+    if (st.kind === 'done') done++;
+    else undone++;
+    if (st.kind === 'booked' && (!next || st.a.date + st.a.time < next.date + next.time)) next = st.a;
+  }
+  const r: PlanSummary = {
+    total,
+    paid: got,
+    remaining: Math.max(0, total - got),
+    done,
+    steps: plan.steps.length,
+    needsBooking: undone > 0 && !next,
+    complete: plan.steps.length > 0 && undone === 0,
+  };
+  if (next) r.next = next;
+  return r;
+}
+
+/** Порядок в списке: сначала ждут записи, потом по ближайшему визиту, завершённые в конце. */
+export function sortedPlans(data: AppData): { plan: Plan; sum: PlanSummary }[] {
+  const rank = (s: PlanSummary) => (s.complete ? 3 : s.needsBooking ? 0 : s.next ? 1 : 2);
+  return data.plans
+    .map((plan) => ({ plan, sum: planSummary(data, plan) }))
+    .sort(
+      (x, y) =>
+        rank(x.sum) - rank(y.sum) ||
+        (x.sum.next && y.sum.next ? (x.sum.next.date + x.sum.next.time).localeCompare(y.sum.next.date + y.sum.next.time) : 0) ||
+        x.plan.patient.localeCompare(y.plan.patient, 'ru'),
+    );
+}
+
+/** Где в планах эта запись: для пометки «План: этап 3 из 5» на экране «День». */
+export function planOfAppointment(data: AppData, a: Appointment): { plan: Plan; step: PlanStep; index: number } | undefined {
+  if (!a.planStepId) return undefined;
+  for (const plan of data.plans) {
+    const index = plan.steps.findIndex((s) => s.id === a.planStepId);
+    if (index >= 0) return { plan, step: plan.steps[index]!, index };
+  }
+  return undefined;
+}
+
+export interface PlansForecast {
+  /** Несделанные этапы, уже записанные на даты. */
+  booked: number;
+  /** Несделанные этапы без записи. */
+  unbooked: number;
+  /** Пациенты, у которых ни один следующий этап не записан. */
+  waiting: number;
+}
+
+export function plansForecast(data: AppData): PlansForecast {
+  const f: PlansForecast = { booked: 0, unbooked: 0, waiting: 0 };
+  for (const plan of data.plans) {
+    for (const s of plan.steps) {
+      const st = stepState(data, s.id);
+      if (st.kind === 'booked') f.booked += s.price;
+      else if (st.kind === 'none') f.unbooked += s.price;
+    }
+    if (planSummary(data, plan).needsBooking) f.waiting++;
+  }
+  return f;
+}
+
+// ---------- Действия ----------
+
+const clone = (d: AppData): AppData => structuredClone(d);
+
+function findPlan(d: AppData, id: string): Plan {
+  const p = d.plans.find((x) => x.id === id);
+  if (!p) throw new Error('План не найден');
+  return p;
+}
+
+function findStep(p: Plan, id: string): PlanStep {
+  const s = p.steps.find((x) => x.id === id);
+  if (!s) throw new Error('Этап не найден');
+  return s;
+}
+
+export interface PatientInput {
+  patient: string;
+  phone?: string;
+}
+
+export function addPlan(data: AppData, input: PatientInput, today: IsoDate): { data: AppData; id: string } {
+  const d = clone(data);
+  const p: Plan = { id: newId(), patient: input.patient.trim() || 'Без имени', created: today, steps: [] };
+  const phone = input.phone?.trim();
+  if (phone) p.phone = phone;
+  d.plans.push(p);
+  return { data: d, id: p.id };
+}
+
+/** Имя и телефон. Меняются и в ещё не состоявшихся записях по этому плану. */
+export function editPlan(data: AppData, id: string, input: PatientInput): AppData {
+  const d = clone(data);
+  const p = findPlan(d, id);
+  p.patient = input.patient.trim() || 'Без имени';
+  const phone = input.phone?.trim();
+  if (phone) p.phone = phone;
+  else delete p.phone;
+  const ids = new Set(p.steps.map((s) => s.id));
+  for (const a of d.appointments) {
+    if (!a.planStepId || !ids.has(a.planStepId) || (a.status !== 'wait' && a.status !== 'ok')) continue;
+    a.patient = p.patient;
+    if (p.phone) a.phone = p.phone;
+    else delete a.phone;
+  }
+  return d;
+}
+
+/** План удаляется, записи в календаре остаются (уже без пометки плана). */
+export function deletePlan(data: AppData, id: string): AppData {
+  const d = clone(data);
+  const p = findPlan(d, id);
+  const ids = new Set(p.steps.map((s) => s.id));
+  for (const a of d.appointments) if (a.planStepId && ids.has(a.planStepId)) delete a.planStepId;
+  d.plans = d.plans.filter((x) => x.id !== id);
+  return d;
+}
+
+export interface StepInput {
+  serviceId: string;
+  teeth: string;
+  price: number;
+}
+
+function cleanStep(input: StepInput): Omit<PlanStep, 'id'> {
+  const t = parseTeeth(input.teeth);
+  if (!t.ok) throw new Error(t.error);
+  return { serviceId: input.serviceId, teeth: t.value, price: Math.max(0, input.price) };
+}
+
+export function addStep(data: AppData, planId: string, input: StepInput): AppData {
+  const d = clone(data);
+  findPlan(d, planId).steps.push({ id: newId(), ...cleanStep(input) });
+  return d;
+}
+
+export function editStep(data: AppData, planId: string, stepId: string, input: StepInput): AppData {
+  const d = clone(data);
+  Object.assign(findStep(findPlan(d, planId), stepId), cleanStep(input));
+  return d;
+}
+
+/** Этап удаляется, запись в календаре остаётся. */
+export function deleteStep(data: AppData, planId: string, stepId: string): AppData {
+  const d = clone(data);
+  const p = findPlan(d, planId);
+  p.steps = p.steps.filter((s) => s.id !== stepId);
+  for (const a of d.appointments) if (a.planStepId === stepId) delete a.planStepId;
+  return d;
+}
+
+export function moveStep(data: AppData, planId: string, stepId: string, dir: -1 | 1): AppData {
+  const d = clone(data);
+  const p = findPlan(d, planId);
+  const i = p.steps.findIndex((s) => s.id === stepId);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= p.steps.length) return d;
+  [p.steps[i], p.steps[j]] = [p.steps[j]!, p.steps[i]!];
+  return d;
+}
+
+/** Записать этап в календарь: обычная запись, с ценой этапа и пометкой плана. */
+export function bookStep(data: AppData, planId: string, stepId: string, date: IsoDate, time: string): { data: AppData; id: string } {
+  const p = findPlan(data, planId);
+  const s = findStep(p, stepId);
+  const r = addAppointment(data, {
+    patient: p.patient,
+    ...(p.phone ? { phone: p.phone } : {}),
+    serviceId: s.serviceId,
+    date,
+    time,
+    price: s.price,
+  });
+  r.data.appointments.find((a) => a.id === r.id)!.planStepId = s.id;
+  return r;
+}

@@ -52,10 +52,10 @@ button { border: 0; cursor: pointer; background: none; padding: 0; }
   background: var(--card); border-top: 1px solid var(--line);
   padding: 6px 6px calc(6px + var(--safe-b));
 }
-.tabs-inner { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tabs-inner { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .tab {
   display: flex; flex-direction: column; align-items: center; gap: 2px;
-  min-height: 52px; justify-content: center; font-size: 12px; color: var(--dim);
+  min-height: 52px; justify-content: center; font-size: 11px; color: var(--dim);
 }
 .tab[aria-current='page'] { color: var(--accent); font-weight: 700; }
 .tab-icon { position: relative; display: inline-flex; }
@@ -146,7 +146,9 @@ button { border: 0; cursor: pointer; background: none; padding: 0; }
   display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--warn);
   background: var(--warn-bg); border-radius: 999px; padding: 3px 10px;
 }
-.card .btn-row { margin-top: 10px; flex-wrap: wrap; }
+/* Кнопки записи — сеткой по две в ряд, чтобы на узком iPhone не сжимались и не наезжали. */
+.card .btn-row { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); }
+.card .btn-row > .btn { padding: 0 10px; }
 .empty { background: var(--card); border-radius: var(--radius); padding: 20px; text-align: center; color: var(--dim); }
 
 /* ---------- Окно снизу ---------- */
@@ -221,6 +223,32 @@ dialog.sheet::backdrop { background: rgba(43, 15, 24, 0.45); }
 .set-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .set-main.card-line { flex-direction: row; }
 .set-sub { margin-top: 16px; font-weight: 600; font-size: 15px; }
+
+/* ---------- Планы ---------- */
+
+.nowrap { white-space: nowrap; }
+.dim-text { color: var(--dim); font-weight: 500; }
+.card.plan-card { display: block; width: 100%; text-align: left; }
+.card.plan-card.done { opacity: 0.6; }
+.pchip {
+  display: inline-block; font-size: 13px; font-weight: 600; padding: 5px 11px; border-radius: 999px;
+  background: var(--soft); color: var(--ink); white-space: nowrap;
+}
+.pchip-next { background: #e6e9ff; color: var(--accent); }
+.pchip-none { background: var(--warn-bg); color: var(--warn); }
+.pchip-done { background: #e3f3ea; color: var(--good); }
+button.pchip { min-height: 32px; }
+.card.step-card { grid-template-columns: 30px minmax(0, 1fr); align-items: start; }
+.step-num {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 700; font-size: 14px; background: var(--soft);
+}
+.step-num.done { background: var(--good); color: #fff; }
+.step-num.next { background: var(--accent); color: #fff; }
+.jaw-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -4px; }
+.jaw-chips .pchip { min-height: 36px; }
+.plan-link { display: block; margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--accent); text-align: left; }
+input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--warn); }
 
 /* ---------- Итоги ---------- */
 

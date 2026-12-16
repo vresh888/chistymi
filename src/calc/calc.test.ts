@@ -59,6 +59,7 @@ function data(appointments: Appointment[], shifts: IsoDate[], other = 0): AppDat
     services,
     appointments,
     shifts,
+    plans: [],
   };
 }
 

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Макет: планы лечения</title>
+<style>
+  @import url('../node_modules/@fontsource/onest/400.css');
+  @import url('../node_modules/@fontsource/onest/500.css');
+  @import url('../node_modules/@fontsource/onest/600.css');
+  @import url('../node_modules/@fontsource/onest/700.css');
+  @import url('../node_modules/@fontsource/unbounded/700.css');
+  :root { --bg:#fff7f5; --ink:#2b0f18; --dim:#7a5560; --line:#f0dedc; --gum:#ffd3ce; --soft:#fff0ee; --accent:#2337ff; --good:#1f6b45; --warn:#8a3410; --warn-bg:#ffe8d9; --card:#fff; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: Onest, system-ui, sans-serif; background: #ece4e2; color: var(--ink); padding: 28px; }
+  h1.page { font-family: Unbounded; font-size: 22px; margin-bottom: 6px; }
+  p.lead { color: var(--dim); margin-bottom: 24px; max-width: 900px; line-height: 1.45; }
+  .row { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .cap { font-weight: 600; margin: 0 0 10px 4px; }
+  .phone { width: 375px; height: 812px; background: var(--bg); border-radius: 44px; box-shadow: 0 0 0 10px #1b0a10, 0 20px 50px rgba(0,0,0,.25); position: relative; overflow: hidden; padding: 54px 16px 0; }
+  .scroll { height: calc(100% - 84px); overflow: hidden; }
+  .bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .bar h2 { font-family: Unbounded; font-size: 24px; }
+  .btn { border: 0; border-radius: 16px; min-height: 48px; padding: 0 18px; font: 600 16px Onest; background: var(--soft); color: var(--ink); }
+  .btn.p { background: var(--accent); color: #fff; }
+  .btn.sm { min-height: 38px; padding: 0 14px; font-size: 15px; border-radius: 12px; }
+  .card { background: var(--card); border-radius: 22px; padding: 16px 18px; margin-bottom: 10px; }
+  .line { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .line > b:last-child { white-space: nowrap; }
+  .sub { color: var(--dim); font-size: 14px; margin-top: 3px; }
+  .meter { height: 8px; background: var(--soft); border-radius: 4px; overflow: hidden; margin: 10px 0 8px; }
+  .meter i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+  .chip { display: inline-block; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; }
+  .c-next { background: #e6e9ff; color: var(--accent); }
+  .c-none { background: var(--warn-bg); color: var(--warn); }
+  .c-done { background: #e3f3ea; color: var(--good); }
+  .hero { background: var(--gum); border-radius: 28px; padding: 18px 20px; margin-bottom: 14px; }
+  .hero .big { font-family: Unbounded; font-size: 34px; margin: 4px 0 10px; }
+  .rows div { display: flex; justify-content: space-between; padding: 5px 0; font-size: 15px; border-top: 1px solid rgba(43,15,24,.1); }
+  .step { display: flex; gap: 12px; align-items: flex-start; }
+  .num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; flex-shrink: 0; background: var(--soft); }
+  .num.done { background: var(--good); color: #fff; }
+  .num.next { background: var(--accent); color: #fff; }
+  .tooth { color: var(--dim); font-weight: 500; }
+  .tabs { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: #fff; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(6, 1fr); padding: 8px 2px 0; }
+  .tab { text-align: center; font-size: 11px; color: var(--dim); }
+  .tab b { display: block; width: 22px; height: 22px; margin: 0 auto 4px; border-radius: 6px; border: 2px solid currentColor; }
+  .tab.on { color: var(--accent); font-weight: 700; }
+  .dim { position: absolute; inset: 0; background: rgba(43,15,24,.35); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 28px 28px 0 0; padding: 12px 20px 28px; }
+  .grip { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 12px; }
+  .sheet h3 { font-family: Unbounded; font-size: 20px; margin-bottom: 4px; }
+  .field { margin-top: 12px; font-size: 14px; color: var(--dim); }
+  .field div { margin-top: 6px; background: var(--soft); border-radius: 14px; padding: 13px 14px; color: var(--ink); font-size: 16px; }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hint { color: var(--dim); font-size: 14px; margin-top: 10px; line-height: 1.4; }
+  .acts { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 16px; }
+  .note { max-width: 375px; color: var(--dim); font-size: 14px; line-height: 1.45; margin-top: 18px; }
+  .panel { background: #fff; border-radius: 24px; padding: 18px 20px; margin-bottom: 12px; }
+  .panel h4 { font-size: 18px; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<h1 class="page">Планы лечения — макет</h1>
+<p class="lead">Вымышленные пациенты. Внизу шестая вкладка «Планы». План — это список этапов: услуга, номер зуба (обязательно), цена. Каждый этап записывается в календарь одной кнопкой и сам отмечается сделанным, когда врач нажимает «Принял» на экране «День».</p>
+
+<div class="row">
+  <!-- 1. Список планов -->
+  <div>
+    <div class="cap">1. Вкладка «Планы»</div>
+    <div class="phone">
+      <div class="scroll">
+        <div class="bar"><h2>Планы</h2><button class="btn p sm">+ Новый план</button></div>
+        <div class="card">
+          <div class="line"><b>Павел Н.</b><b>осталось 45 000 ₽</b></div>
+          <div class="meter"><i style="width:25%"></i></div>
+          <div class="line"><span class="sub">1 из 4 этапов</span><span class="chip c-none">не записан</span></div>
+        </div>
+        <div class="card">
+          <div class="line"><b>Дина С.</b><b>осталось 63 000 ₽</b></div>
+          <div class="meter"><i style="width:40%"></i></div>
+          <div class="line"><span class="sub">2 из 5 этапов</span><span class="chip c-next">22 дек, 10:00</span></div>
+        </div>
+        <div class="card">
+          <div class="line"><b>Марат Ж.</b><b>осталось 12 000 ₽</b></div>
+          <div class="meter"><i style="width:66%"></i></div>
+          <div class="line"><span class="sub">2 из 3 этапов</span><span class="chip c-next">5 янв, 15:30</span></div>
+        </div>
+        <div class="card" style="opacity:.6">
+          <div class="line"><b>Светлана Р.</b><span class="chip c-done">завершён</span></div>
+          <div class="sub">3 из 3 этапов · 9 декабря</div>
+        </div>
+      </div>
+      <div class="tabs"><div class="tab"><b></b>День</div><div class="tab"><b></b>Смены</div><div class="tab on"><b></b>Планы</div><div class="tab"><b></b>Итоги</div><div class="tab"><b></b>Услуги</div><div class="tab"><b></b>Настройки</div></div>
+    </div>
+    <p class="note">Сверху — планы, где следующий этап ещё не записан (оранжевая метка), чтобы врач не забыл позвать пациента. Завершённые — внизу, бледнее.</p>
+  </div>
+
+  <!-- 2. План пациента -->
+  <div>
+    <div class="cap">2. План пациента</div>
+    <div class="phone">
+      <div class="scroll">
+        <div class="bar"><h2 style="font-size:20px">‹ Дина С.</h2><button class="btn sm">Изменить</button></div>
+        <div class="hero">
+          <div style="font-weight:500">Осталось по плану</div>
+          <div class="big">63 000 ₽</div>
+          <div class="rows"><div><span>Всего по плану</span><b>105 000 ₽</b></div><div><span>Оплачено</span><b>42 000 ₽</b></div></div>
+        </div>
+        <div class="card step"><span class="num done">✓</span><div style="flex:1"><div class="line"><b>Лечение одного канала <span class="tooth">· 26</span></b><b>5 000 ₽</b></div><span class="chip c-done" style="margin-top:6px">сделано 2 дек</span></div></div>
+        <div class="card step"><span class="num done">✓</span><div style="flex:1"><div class="line"><b>Восстановление под коронку <span class="tooth">· 26</span></b><b>7 000 ₽</b></div><span class="chip c-done" style="margin-top:6px">сделано 9 дек</span></div></div>
+        <div class="card step"><span class="num next">3</span><div style="flex:1"><div class="line"><b>Коронка E-MAX <span class="tooth">· 26</span></b><b>33 000 ₽</b></div><span class="chip c-next" style="margin-top:6px">записан: 22 дек, 10:00</span></div></div>
+        <div class="card step"><span class="num">4</span><div style="flex:1"><div class="line"><b>Лечение кариеса <span class="tooth">· 36</span></b><b>7 000 ₽</b></div><div style="margin-top:8px"><button class="btn p sm">Записать</button></div></div></div>
+        <div class="card step"><span class="num">5</span><div style="flex:1"><div class="line"><b>Профгигиена <span class="tooth">· весь рот</span></b><b>7 000 ₽</b></div><div style="margin-top:8px"><button class="btn sm">Записать</button></div></div></div>
+      </div>
+      <div class="tabs"><div class="tab"><b></b>День</div><div class="tab"><b></b>Смены</div><div class="tab on"><b></b>Планы</div><div class="tab"><b></b>Итоги</div><div class="tab"><b></b>Услуги</div><div class="tab"><b></b>Настройки</div></div>
+    </div>
+    <p class="note">«Оплачено» берётся из принятых визитов, включая долги. Нажатие на записанный этап открывает этот день в календаре. Перенос или отмена визита на экране «День» сразу видны здесь.</p>
+  </div>
+
+  <!-- 2б. Добавить этап -->
+  <div>
+    <div class="cap">2б. «Добавить этап» — зуб обязателен</div>
+    <div class="phone">
+      <div class="scroll" style="filter:blur(1px)">
+        <div class="bar"><h2 style="font-size:20px">‹ Дина С.</h2></div>
+        <div class="hero"><div class="big">63 000 ₽</div></div>
+      </div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <div class="grip"></div>
+        <h3>Новый этап</h3>
+        <div class="field">Услуга<div>Лечение кариеса, пломба · 7 000 ₽</div></div>
+        <div class="field">Зуб<div style="box-shadow:inset 0 0 0 2px var(--accent)">36</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <span class="chip" style="background:var(--soft)">весь рот</span>
+          <span class="chip" style="background:var(--soft)">верхняя челюсть</span>
+          <span class="chip" style="background:var(--soft)">нижняя челюсть</span>
+        </div>
+        <p class="hint">Номер по международной схеме: 11–48, молочные 51–85. Несколько зубов — через запятую: 31, 32, 41. Для гигиены, снимка, протеза — кнопки выше.</p>
+        <p class="hint" style="color:var(--warn);font-weight:600">Без номера зуба этап не сохранится.</p>
+        <div class="acts"><button class="btn">Отмена</button><button class="btn p">Добавить</button></div>
+      </div>
+    </div>
+    <p class="note">Цена подставляется из «Услуг», её можно поменять для этого пациента. Если номер не похож на зуб (например, 19 или 60), приложение подскажет.</p>
+  </div>
+
+  <!-- 3. Записать этап -->
+  <div>
+    <div class="cap">3. «Записать» этап в календарь</div>
+    <div class="phone">
+      <div class="scroll" style="filter:blur(1px)">
+        <div class="bar"><h2 style="font-size:20px">‹ Дина С.</h2></div>
+        <div class="hero"><div class="big">63 000 ₽</div></div>
+      </div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <div class="grip"></div>
+        <h3>Записать: Лечение кариеса · 36</h3>
+        <div class="sub">Дина С. · этап 4 из 5 · 7 000 ₽ · 60 мин</div>
+        <div class="g2"><div class="field">Дата<div>26.12.2026</div></div><div class="field">Время<div>11:00</div></div></div>
+        <p class="hint">26 декабря — смена. В это время свободно.</p>
+        <div class="acts"><button class="btn">Отмена</button><button class="btn p">Да, записать</button></div>
+      </div>
+      <div class="tabs" style="display:none"></div>
+    </div>
+    <p class="note">Запись появляется на экране «День» с пометкой «План: этап 4 из 5». Там же работают «Подтвердил», «Напомнить», «Перенести», «Принял» — как у обычной записи.</p>
+  </div>
+
+  <!-- 4. Итоги и карточка дня -->
+  <div>
+    <div class="cap">4. Что добавится в «День» и «Итоги»</div>
+    <div class="phone">
+      <div class="scroll">
+        <div style="font-weight:600;margin:4px 4px 10px">Экран «День» — карточка записи</div>
+        <div class="card">
+          <div class="line"><b>10:00 · Дина С.</b><span class="chip c-next">подтвердил</span></div>
+          <div class="sub">Коронка E-MAX · 33 000 ₽</div>
+          <div class="sub" style="color:var(--accent);font-weight:600;margin-top:6px">План: этап 3 из 5 ›</div>
+        </div>
+        <div style="font-weight:600;margin:22px 4px 10px">Экран «Итоги» — новый блок</div>
+        <div class="panel">
+          <h4>По планам впереди 172 000 ₽</h4>
+          <div class="meter"><i style="width:35%"></i></div>
+          <p class="hint" style="margin-top:0">Записано на даты 60 000 ₽, ещё не записано 112 000 ₽ — 3 пациента ждут записи.</p>
+        </div>
+        <div class="panel" style="opacity:.55"><h4>Аренда: осталось 74 900 ₽</h4><div class="meter"><i style="width:17%"></i></div></div>
+      </div>
+      <div class="tabs"><div class="tab"><b></b>День</div><div class="tab"><b></b>Смены</div><div class="tab"><b></b>Планы</div><div class="tab on"><b></b>Итоги</div><div class="tab"><b></b>Услуги</div><div class="tab"><b></b>Настройки</div></div>
+    </div>
+    <p class="note">Ожидаемые деньги — только подсказка: в «Чистыми» они не входят, пока пациент не пришёл и не заплатил.</p>
+  </div>
+</div>
+</body>
+</html>

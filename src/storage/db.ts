@@ -8,7 +8,9 @@ const DB_NAME = 'chistymi-za-den';
 const DB_VERSION = 1;
 const STORE = 'kv';
 /** Версия формата данных. Повышается, если меняется устройство AppData. */
-export const SCHEMA = 1;
+// 2 — появились планы лечения. Старая версия приложения (из памяти телефона) не откроет такие данные
+// и не сотрёт планы при сохранении: она попросит обновить страницу.
+export const SCHEMA = 2;
 
 interface Stored {
   schema: number;

@@ -31,6 +31,26 @@ export interface Appointment {
   status: AppointmentStatus;
   payments: Payment[];
   comment?: string;
+  /** Этап плана лечения, если запись сделана из плана. */
+  planStepId?: string;
+}
+
+export interface PlanStep {
+  id: string;
+  serviceId: string;
+  /** Зубы по международной схеме через запятую ('26', '31, 32') или 'весь рот' / 'верхняя челюсть' / 'нижняя челюсть'. */
+  teeth: string;
+  /** Цена для этого пациента: копируется из услуги, врач может поменять. */
+  price: number;
+}
+
+/** План лечения. Сделан этап или записан — видно по записи в календаре с его planStepId. */
+export interface Plan {
+  id: string;
+  patient: string;
+  phone?: string;
+  created: IsoDate;
+  steps: PlanStep[];
 }
 
 export interface Service {
@@ -65,4 +85,5 @@ export interface AppData {
   appointments: Appointment[];
   /** Дни, отмеченные в календаре как смены. */
   shifts: IsoDate[];
+  plans: Plan[];
 }
