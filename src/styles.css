@@ -247,6 +247,7 @@ button.pchip { min-height: 32px; }
 .step-num.next { background: var(--accent); color: #fff; }
 .jaw-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -4px; }
 .jaw-chips .pchip { min-height: 36px; }
+.plan-delete { margin-top: 24px; color: var(--warn); }
 .plan-link { display: block; margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--accent); text-align: left; }
 input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--warn); }
 

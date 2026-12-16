@@ -202,6 +202,10 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
         })}
       </div>
 
+      <button type="button" class="btn btn-ghost btn-wide plan-delete" onClick={() => setSheet({ kind: 'delete' })}>
+        Удалить план
+      </button>
+
       {sheet?.kind === 'patient' && (
         <PatientSheet
           plan={plan}
