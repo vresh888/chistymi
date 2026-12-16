@@ -21,6 +21,8 @@ interface Stored {
 export interface Meta {
   /** Когда последний раз сохраняли резервную копию, ISO-время. */
   lastBackupAt?: string;
+  /** Налог уже добавлен в расходы один раз (если врач потом удалит его — не возвращаем). */
+  taxAdded?: boolean;
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null;

@@ -3,7 +3,8 @@
 import { signal } from '@preact/signals';
 import type { AppData } from '../calc/types';
 import { defaultServices } from './priceList';
-import { loadData, loadMeta, requestPersistence, saveData, type Meta } from '../storage/db';
+import { loadData, loadMeta, requestPersistence, saveData, saveMeta, type Meta } from '../storage/db';
+import { withTax } from '../storage/validate';
 
 export const data = signal<AppData | null>(null);
 export const meta = signal<Meta>({});
@@ -57,6 +58,17 @@ export async function init(): Promise<void> {
     const d = await loadData();
     // Телефон, где приложение открыли до появления услуг с сайта: ещё ни услуг, ни записей — подставляем.
     if (d.services.length === 0 && d.appointments.length === 0) d.services = defaultServices();
+    // Налог 13 000 ₽ в месяц добавляем в расходы один раз; если врач его потом удалит или поменяет — не трогаем.
+    if (!meta.value.taxAdded) {
+      const next = withTax(d);
+      meta.value = { ...meta.value, taxAdded: true };
+      await saveMeta(meta.value);
+      if (next !== d) {
+        data.value = next;
+        persist(next);
+        return;
+      }
+    }
     data.value = d;
   } catch (e) {
     loadError.value = e instanceof Error ? e.message : String(e);

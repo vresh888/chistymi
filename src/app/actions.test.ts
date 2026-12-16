@@ -28,6 +28,7 @@ import {
 // Вымышленные данные.
 function base(): AppData {
   const d = emptyData();
+  d.settings.otherMonthly = []; // расчёты ниже — без налога
   d.services = [
     { id: 'caries', name: 'Лечение кариеса', price: 6000, cost: 900, minutes: 60 },
     { id: 'crown', name: 'Коронка', price: 25000, cost: 8500, minutes: 90 },

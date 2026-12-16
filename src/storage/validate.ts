@@ -4,10 +4,21 @@
 import { defaultServices } from '../app/priceList';
 import type { AppData, Appointment, AppointmentStatus, MonthlyExpense, Payment, Plan, PlanItem, PlanStep, Service, Settings } from '../calc/types';
 
+/** Налог в месяц — прочий расход врача (решил владелец 16.12.2026). */
+export const TAX_EXPENSE: MonthlyExpense = { id: 'tax', name: 'Налог', amount: 13000 };
+
+/** Добавить налог, если его ещё нет в прочих расходах (ни с этим id, ни со словом «налог»). */
+export function withTax(d: AppData): AppData {
+  if (d.settings.otherMonthly.some((e) => e.id === TAX_EXPENSE.id || /налог/i.test(e.name))) return d;
+  const next = structuredClone(d);
+  next.settings.otherMonthly.push({ ...TAX_EXPENSE });
+  return next;
+}
+
 /** Начальные данные для нового телефона: условия врача и услуги с его сайта, без пациентов. */
 export function emptyData(): AppData {
   return {
-    settings: { rentMonthly: 90000, rentShifts: 12, assistantPerShift: 6000, otherMonthly: [] },
+    settings: { rentMonthly: 90000, rentShifts: 12, assistantPerShift: 6000, otherMonthly: [{ ...TAX_EXPENSE }] },
     services: defaultServices(),
     appointments: [],
     shifts: [],

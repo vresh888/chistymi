@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppData } from '../calc/types';
-import { validateData, emptyData } from '../storage/validate';
+import { shiftCost } from '../calc/calc';
+import { validateData, emptyData, withTax } from '../storage/validate';
 import { acceptVisit, cancelVisit, moveVisit, reopenVisit } from './actions';
 import {
   addItem,
@@ -209,6 +210,27 @@ describe('план и календарь', () => {
     const { data, planId, steps } = withPlan();
     const d = moveStep(data, planId, steps[2], -1);
     expect(d.plans[0]!.steps.map((s) => s.id)).toEqual([steps[0], steps[2], steps[1]]);
+  });
+});
+
+describe('налог в расходах', () => {
+  it('новый телефон: налог 13 000 ₽ в месяц уже в прочих расходах, смена стоит дороже на 13 000 / 12', () => {
+    const d = emptyData();
+    expect(d.settings.otherMonthly).toEqual([{ id: 'tax', name: 'Налог', amount: 13000 }]);
+    const c = shiftCost(d.settings);
+    expect(c.other).toBeCloseTo(13000 / 12);
+    expect(c.total).toBeCloseTo(6000 + 7500 + 13000 / 12);
+  });
+
+  it('у тех, кто уже пользуется: налог добавляется один раз и не дублируется', () => {
+    const d = emptyData();
+    d.settings.otherMonthly = [{ id: 'x', name: 'Бухгалтер', amount: 3000 }];
+    const once = withTax(d);
+    expect(once.settings.otherMonthly.map((e) => e.name)).toEqual(['Бухгалтер', 'Налог']);
+    expect(withTax(once)).toBe(once);
+    const own = emptyData();
+    own.settings.otherMonthly = [{ id: 'y', name: 'Налог УСН', amount: 9000 }];
+    expect(withTax(own)).toBe(own);
   });
 });
 
