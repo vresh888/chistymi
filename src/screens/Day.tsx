@@ -1,6 +1,6 @@
 // Экран «День»: сколько чистыми, записи на день и действия с ними.
 
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { addDays, day, debt, isShift, paid, rub } from '../calc/calc';
 import type { AppData, Appointment } from '../calc/types';
 import {
@@ -17,7 +17,8 @@ import {
   whatsappUrl,
 } from '../app/actions';
 import { dayDate, goToPatient, goToPlan, tab, visitDraft } from '../app/nav';
-import { patientOfAppointment } from '../app/patients';
+import { patientOfAppointment, patients, setPatientInfo } from '../app/patients';
+import { AllergyField, AllergyStar, type AllergyValue } from '../ui/AllergyField';
 import { planOfAppointment } from '../app/plans';
 import { dayTitle, longDate, shortDate, todayIso, weekdayShort, whenPhrase } from '../app/dates';
 import { commit, data, replaceAll, showToast } from '../app/store';
@@ -63,6 +64,12 @@ export function DayScreen() {
   const nextId = date === today ? open[0]?.id : undefined;
   const shift = isShift(d, date);
   const find = (id: string) => d.appointments.find((a) => a.id === id);
+  // Пациент каждой записи дня — для звёздочки аллергии и ссылки на карточку.
+  const people = useMemo(() => {
+    const m = new Map<string, ReturnType<typeof patients>[number]>();
+    for (const p of patients(d, today)) for (const v of p.visits) if (v.date === date) m.set(v.id, p);
+    return m;
+  }, [d, date, today]);
   const close = () => setSheet(null);
 
   async function remind(a: Appointment) {
@@ -184,7 +191,8 @@ export function DayScreen() {
               onConfirm={() => setSheet({ kind: 'confirm', id: a.id })}
               onMove={() => setSheet({ kind: 'move', id: a.id })}
               onRemind={() => remind(a)}
-              onPatient={() => goToPatient(patientOfAppointment(d, a, today)?.key ?? null)}
+              allergic={people.get(a.id)?.info.allergy === true}
+              onPatient={() => goToPatient(people.get(a.id)?.key ?? null)}
             />
           ))}
         </div>
@@ -259,9 +267,10 @@ interface CardProps {
   onMove: () => void;
   onRemind: () => void;
   onPatient: () => void;
+  allergic: boolean;
 }
 
-function AppointmentCard({ a, service, plan, isNext, onOpen, onAccept, onConfirm, onMove, onRemind, onPatient }: CardProps) {
+function AppointmentCard({ a, service, plan, isNext, onOpen, onAccept, onConfirm, onMove, onRemind, onPatient, allergic }: CardProps) {
   const isOpen = a.status === 'wait' || a.status === 'ok';
   const cls = ['card', isNext && 'next', a.status === 'done' && 'past', a.status === 'no' && 'cancelled'].filter(Boolean).join(' ');
   let status = STATUS[a.status];
@@ -276,7 +285,10 @@ function AppointmentCard({ a, service, plan, isNext, onOpen, onAccept, onConfirm
       <div>
         <button type="button" class="card-open" onClick={onOpen} aria-label={'Открыть запись: ' + a.patient + ', ' + a.time}>
           <span class="card-line">
-            <b>{a.patient}</b>
+            <b>
+              {a.patient}
+              {allergic && <AllergyStar />}
+            </b>
             <span class="num price">{rub(a.price)}</span>
           </span>
           <span class="card-sub" style={{ display: 'block' }}>
@@ -285,7 +297,7 @@ function AppointmentCard({ a, service, plan, isNext, onOpen, onAccept, onConfirm
           <span class={'status status-' + a.status} style={{ display: 'block' }}>{status}</span>
         </button>
         <button type="button" class="plan-link" onClick={onPatient}>
-          Карточка пациента ›
+          {allergic ? <span style={{ color: '#d62839' }}>★ Аллергик · </span> : null}Карточка пациента ›
         </button>
         {plan && (
           <button type="button" class="plan-link" onClick={() => goToPlan(plan.plan.id)}>
@@ -452,9 +464,24 @@ function AppointmentForm({
     }
   }
 
+  // Аллергия: у знакомого пациента подставляется из его карточки, пока врач не нажал переключатель.
+  const known = useMemo(() => {
+    if (!isNew || !patient.trim()) return undefined;
+    const r = addAppointment(d, { patient, phone, serviceId, date: nd || today, time: nt || '10:00' });
+    const p = patientOfAppointment(r.data, r.data.appointments.find((x) => x.id === r.id)!, today);
+    return p && p.visits.length + p.plans.length > 1 ? p : undefined;
+  }, [isNew, patient, phone]);
+  const [allergyTouched, setAllergyTouched] = useState<AllergyValue | null>(null);
+  const allergy: AllergyValue = allergyTouched ?? { allergy: known?.info.allergy, allergyNote: known?.info.allergyNote };
+
   function save() {
     if (isNew) {
-      const { data: next } = addAppointment(d, { patient, phone, serviceId, date: nd, time: nt, price, minutes, comment });
+      const r = addAppointment(d, { patient, phone, serviceId, date: nd, time: nt, price, minutes, comment });
+      let next = r.data;
+      if (allergyTouched) {
+        const p = patientOfAppointment(next, next.appointments.find((x) => x.id === r.id)!, today);
+        if (p) next = setPatientInfo(next, p.key, { ...p.info, allergy: allergyTouched.allergy, allergyNote: allergyTouched.allergyNote });
+      }
       onSave(next, patient.trim() + ' записан(а) на ' + shortDate(nd) + ', ' + nt, nd);
     } else {
       onSave(editAppointment(d, a.id, { patient, phone, serviceId, price, minutes, comment }), 'Запись изменена');
@@ -490,6 +517,12 @@ function AppointmentForm({
         Телефон для напоминаний
         <input id="f-phone" type="tel" autoComplete="off" value={phone} placeholder="+7" onInput={(e) => setPhone((e.target as HTMLInputElement).value)} />
       </label>
+      {isNew && (
+        <>
+          <AllergyField id="f-allergy" value={allergy} onChange={setAllergyTouched} />
+          {known && !allergyTouched && <p class="hint">Пациент уже есть в карточках — аллергия взята оттуда.</p>}
+        </>
+      )}
       <label class="field" for="f-service">
         Работа
         <select id="f-service" value={serviceId} onChange={(e) => pickService((e.target as HTMLSelectElement).value)}>

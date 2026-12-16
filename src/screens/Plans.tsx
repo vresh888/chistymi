@@ -6,7 +6,8 @@ import type { AppData, Plan, PlanItem, PlanStep } from '../calc/types';
 import { findOverlap } from '../app/actions';
 import { shortDate, todayIso, weekdayShort } from '../app/dates';
 import { goToDay, goToPatient, openPlanId, planDraft } from '../app/nav';
-import { patientOfPlan } from '../app/patients';
+import { patientOfPlan, setPatientInfo } from '../app/patients';
+import { AllergyField, type AllergyValue } from '../ui/AllergyField';
 import { pdfFileName, planPdfBlob, sharePdf } from '../app/planPdf';
 import {
   addItem,
@@ -108,9 +109,12 @@ function PlanList({ d }: { d: AppData }) {
         <PatientSheet
           {...(draft ? { initial: draft } : {})}
           onClose={() => setCreating(false)}
-          onSave={(input) => {
+          onSave={(input, allergy) => {
             const r = addPlan(d, input, todayIso());
-            commit(r.data, 'План создан: ' + r.data.plans.at(-1)!.patient);
+            let next = r.data;
+            const pt = patientOfPlan(next, next.plans.find((x) => x.id === r.id)!, todayIso());
+            if (allergy && pt) next = setPatientInfo(next, pt.key, { ...pt.info, allergy: allergy.allergy, allergyNote: allergy.allergyNote });
+            commit(next, 'План создан: ' + r.data.plans.at(-1)!.patient);
             setCreating(false);
             openStepOnce = { planId: r.id, stepId: r.stepId };
             openPlanId.value = r.id;
@@ -500,8 +504,9 @@ function PatientSheet({
   plan?: Plan;
   initial?: { lastName: string; firstName: string; middleName: string; phone: string };
   onClose: () => void;
-  onSave: (input: PatientInput) => void;
+  onSave: (input: PatientInput, allergy?: AllergyValue) => void;
 }) {
+  const [allergy, setAllergy] = useState<AllergyValue | null>(null);
   const [lastName, setLast] = useState(plan?.lastName ?? initial?.lastName ?? '');
   const [firstName, setFirst] = useState(plan?.firstName ?? initial?.firstName ?? '');
   const [middleName, setMiddle] = useState(plan?.middleName ?? initial?.middleName ?? '');
@@ -515,7 +520,7 @@ function PatientSheet({
       confirmDisabled={!lastName.trim() && !firstName.trim()}
       focusFirstField={!plan}
       onClose={onClose}
-      onConfirm={() => onSave({ lastName, firstName, middleName, phone })}
+      onConfirm={() => onSave({ lastName, firstName, middleName, phone }, allergy ?? undefined)}
     >
       <label class="field" for="pl-last">
         Фамилия
@@ -535,6 +540,7 @@ function PatientSheet({
         Телефон для напоминаний
         <input id="pl-phone" type="tel" autoComplete="off" value={phone} placeholder="+7" onInput={val(setPhone)} />
       </label>
+      {!plan && <AllergyField id="pl-allergy" value={allergy ?? {}} onChange={setAllergy} />}
       <p class="hint">{plan ? 'Имя и телефон поменяются и в будущих записях по этому плану.' : 'Имя нужно для обращения в PDF: «Уважаемый(ая) Марина».'}</p>
     </Sheet>
   );

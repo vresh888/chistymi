@@ -333,6 +333,17 @@ input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--warn); }
 .hist-d b { display: block; color: var(--ink); font-size: 16px; }
 .hist-r { text-align: right; font-weight: 600; white-space: nowrap; }
 .hist.no { opacity: 0.55; }
+/* Аллергия и примечание */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--soft); border-radius: 12px; padding: 4px; }
+.seg-btn { min-height: 40px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--ink); }
+.seg-btn.on { background: var(--card); box-shadow: 0 1px 4px rgba(43, 15, 24, 0.12); }
+.seg-btn.danger.on { background: #d62839; color: #fff; }
+.allergy-star { color: #d62839; font-size: 1.05em; margin-left: 4px; line-height: 1; }
+.allergy-alert { display: flex; gap: 10px; align-items: flex-start; background: #ffe3e5; color: #9a1020; border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; font-size: 15px; box-shadow: inset 0 0 0 1.5px #f4a3ab; }
+.allergy-alert b { display: block; font-size: 16px; }
+.allergy-alert .allergy-star { font-size: 22px; margin: 0; }
+.pt-note { display: block; width: 100%; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; color: var(--ink); }
+.pt-note.empty { color: var(--dim); }
 
 /* ---------- Итоги ---------- */
 

@@ -2,7 +2,7 @@
 // Цель — не пустить в приложение битые данные, которые сломают расчёты.
 
 import { defaultServices } from '../app/priceList';
-import type { AppData, Appointment, AppointmentStatus, MonthlyExpense, Payment, Plan, PlanItem, PlanStep, Service, Settings } from '../calc/types';
+import type { AppData, Appointment, AppointmentStatus, MonthlyExpense, PatientInfo, Payment, Plan, PlanItem, PlanStep, Service, Settings } from '../calc/types';
 
 /** Налог в месяц — прочий расход врача (решил владелец 16.12.2026). */
 export const TAX_EXPENSE: MonthlyExpense = { id: 'tax', name: 'Налог', amount: 13000 };
@@ -23,6 +23,7 @@ export function emptyData(): AppData {
     appointments: [],
     shifts: [],
     plans: [],
+    patientInfo: {},
   };
 }
 
@@ -181,5 +182,27 @@ export function validateData(x: unknown): AppData {
     shifts: [...new Set(shifts)].sort(),
     // Планов нет в данных первой версии — тогда пусто.
     plans: x.plans === undefined ? [] : arr(x, 'plans', 'планы').map(plan),
+    // Карточек нет в данных старых версий — тогда пусто.
+    patientInfo: x.patientInfo === undefined ? {} : patientInfoMap(x.patientInfo),
   };
+}
+
+function patientInfoMap(x: unknown): Record<string, PatientInfo> {
+  const w = 'карточки пациентов';
+  if (!isObj(x)) fail(w);
+  const out: Record<string, PatientInfo> = {};
+  for (const [k, v] of Object.entries(x)) {
+    if (!isObj(v)) fail(w);
+    const info: PatientInfo = {};
+    if (v.allergy !== undefined) {
+      if (typeof v.allergy !== 'boolean') fail(w + ': allergy');
+      info.allergy = v.allergy;
+    }
+    const allergyNote = optStr(v, 'allergyNote', w);
+    const note = optStr(v, 'note', w);
+    if (allergyNote) info.allergyNote = allergyNote;
+    if (note) info.note = note;
+    out[k] = info;
+  }
+  return out;
 }

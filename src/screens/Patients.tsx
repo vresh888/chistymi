@@ -7,7 +7,8 @@ import type { AppData, Appointment } from '../calc/types';
 import { normalizePhone } from '../app/actions';
 import { dayTitle, shortDate, todayIso } from '../app/dates';
 import { goToDay, goToPatient, goToPlan, openPatientKey, planDraft, tab, visitDraft } from '../app/nav';
-import { editPatient, findPatient, matchesQuery, type Patient, patients, splitName } from '../app/patients';
+import { editPatient, findPatient, matchesQuery, type Patient, patients, setPatientInfo, splitName } from '../app/patients';
+import { AllergyField, AllergyStar, type AllergyValue } from '../ui/AllergyField';
 import { planOfAppointment, planSummary, stepState } from '../app/plans';
 import { commit, data } from '../app/store';
 import { IconLeft } from '../ui/icons';
@@ -71,7 +72,7 @@ function PatientList({ d, today }: { d: AppData; today: string }) {
         {list.map((p) => (
           <button type="button" class="card plan-card" onClick={() => goToPatient(p.key)} aria-label={'Карточка: ' + p.name}>
             <span class="card-line">
-              <b>{p.name}</b>
+              <b>{p.name}{p.info.allergy && <AllergyStar />}</b>
               <span class="card-sub nowrap">{p.phone ?? 'без телефона'}</span>
             </span>
             <span class="card-sub" style={{ display: 'block' }}>
@@ -112,6 +113,7 @@ function initials(name: string) {
 
 function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string }) {
   const [editing, setEditing] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
   const tel = normalizePhone(p.phone);
 
   function newVisit() {
@@ -142,13 +144,23 @@ function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string })
           {initials(p.name)}
         </span>
         <div style={{ minWidth: 0 }}>
-          <h2 class="pt-name">{p.name}</h2>
+          <h2 class="pt-name">{p.name}{p.info.allergy && <AllergyStar />}</h2>
           <div class="card-sub">
             {p.phone ?? 'без телефона'}
             {p.since ? ' · с ' + shortDate(p.since) : ''}
           </div>
         </div>
       </div>
+
+      {p.info.allergy && (
+        <div class="allergy-alert" role="alert">
+          <AllergyStar />
+          <div>
+            <b>Аллергик</b>
+            {p.info.allergyNote ? 'Аллергия: ' + p.info.allergyNote : 'На что — не указано. Уточните перед анестезией и назначениями.'}
+          </div>
+        </div>
+      )}
 
       <div class="pt-acts">
         {tel ? (
@@ -190,6 +202,20 @@ function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string })
           </b>
         </div>
       </div>
+
+      <section class="card" style={{ display: 'block', marginBottom: 10 }} aria-label="Примечание">
+        <div class="card-line" style={{ marginBottom: 6 }}>
+          <b>Примечание</b>
+          <button type="button" class="link-btn" onClick={() => setNoteOpen(true)}>
+            {p.info.note ? 'Изменить' : '+ Добавить'}
+          </button>
+        </div>
+        <button type="button" class={'pt-note' + (p.info.note ? '' : ' empty')} onClick={() => setNoteOpen(true)}>
+          {p.info.note || 'Например: боится уколов, сильный рвотный рефлекс, звонить после 18:00.'}
+        </button>
+        {p.info.allergy === undefined && <p class="hint" style={{ marginTop: 8 }}>Аллергия не указана — отметьте в «Изменить».</p>}
+        {p.info.allergy === false && <p class="hint" style={{ marginTop: 8 }}>Аллергии нет.</p>}
+      </section>
 
       {p.next && (
         <button type="button" class="card plan-card" style={{ marginBottom: 10 }} onClick={() => goToDay(p.next!.date)}>
@@ -271,13 +297,24 @@ function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string })
         </div>
       )}
 
+      {noteOpen && (
+        <NoteSheet
+          note={p.info.note ?? ''}
+          onClose={() => setNoteOpen(false)}
+          onSave={(note) => {
+            commit(setPatientInfo(d, p.key, { ...p.info, note }), note.trim() ? 'Примечание сохранено' : 'Примечание удалено');
+            setNoteOpen(false);
+          }}
+        />
+      )}
       {editing && (
         <EditPatientSheet
           p={p}
           onClose={() => setEditing(false)}
-          onSave={(name, phone) => {
+          onSave={(name, phone, allergy) => {
             const r = editPatient(d, p.key, { name, phone }, today);
-            commit(r.data, 'Данные пациента сохранены');
+            const info = findPatient(r.data, r.key, today)?.info ?? {};
+            commit(setPatientInfo(r.data, r.key, { ...info, allergy: allergy.allergy, allergyNote: allergy.allergyNote }), 'Данные пациента сохранены');
             openPatientKey.value = r.key;
             setEditing(false);
           }}
@@ -318,11 +355,24 @@ function HistoryRow({ d, a, today }: { d: AppData; a: Appointment; today: string
   );
 }
 
-function EditPatientSheet({ p, onClose, onSave }: { p: Patient; onClose: () => void; onSave: (name: string, phone: string) => void }) {
+function NoteSheet({ note, onClose, onSave }: { note: string; onClose: () => void; onSave: (note: string) => void }) {
+  const [text, setText] = useState(note);
+  return (
+    <Sheet title="Примечание" confirmLabel="Сохранить" focusFirstField onClose={onClose} onConfirm={() => onSave(text)}>
+      <label class="field" for="pt-note">
+        <span class="visually-hidden">Примечание</span>
+        <textarea id="pt-note" rows={6} value={text} placeholder="Что важно помнить об этом пациенте" onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
+      </label>
+    </Sheet>
+  );
+}
+
+function EditPatientSheet({ p, onClose, onSave }: { p: Patient; onClose: () => void; onSave: (name: string, phone: string, allergy: AllergyValue) => void }) {
+  const [allergy, setAllergy] = useState<AllergyValue>({ allergy: p.info.allergy, allergyNote: p.info.allergyNote });
   const [name, setName] = useState(p.visits[0]?.patient ?? p.name);
   const [phone, setPhone] = useState(p.phone ?? '');
   return (
-    <Sheet title="Пациент" subtitle={'Поменяется во всех записях пациента (' + p.visits.length + ').'} confirmLabel="Сохранить" confirmDisabled={!name.trim()} onClose={onClose} onConfirm={() => onSave(name, phone)}>
+    <Sheet title="Пациент" subtitle={'Поменяется во всех записях пациента (' + p.visits.length + ').'} confirmLabel="Сохранить" confirmDisabled={!name.trim()} onClose={onClose} onConfirm={() => onSave(name, phone, allergy)}>
       <label class="field" for="pe-name">
         Имя в записях
         <input id="pe-name" autoComplete="off" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
@@ -331,6 +381,7 @@ function EditPatientSheet({ p, onClose, onSave }: { p: Patient; onClose: () => v
         Телефон
         <input id="pe-phone" type="tel" autoComplete="off" value={phone} placeholder="+7" onInput={(e) => setPhone((e.target as HTMLInputElement).value)} />
       </label>
+      <AllergyField id="pe-allergy" value={allergy} onChange={setAllergy} />
       <p class="hint">
         Если у одного человека оказалось две карточки — укажите в обеих один и тот же телефон, и они соединятся. {p.plans.length ? 'ФИО в плане меняется в самом плане («Изменить» в плане).' : ''}
       </p>

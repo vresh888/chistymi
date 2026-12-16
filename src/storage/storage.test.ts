@@ -27,7 +27,7 @@ function sample(): AppData {
       },
     ],
     shifts: ['2026-12-16', '2026-12-02'],
-    plans: [],
+    plans: [], patientInfo: {},
   };
 }
 

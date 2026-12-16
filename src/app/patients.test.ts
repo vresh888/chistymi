@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppData } from '../calc/types';
 import { emptyData } from '../storage/validate';
 import { acceptVisit, addAppointment, cancelVisit } from './actions';
-import { editPatient, findPatient, matchesQuery, nameKey, normPhone, patientOfAppointment, patientOfPlan, patients, splitName } from './patients';
+import { editPatient, findPatient, matchesQuery, nameKey, normPhone, patientOfAppointment, patientOfPlan, patients, setPatientInfo, splitName } from './patients';
 import { addItem, addPlan, bookStep } from './plans';
 
 const TODAY = '2026-12-16';
@@ -117,6 +117,41 @@ describe('поиск и правка', () => {
     expect(list).toHaveLength(1);
     expect(r.key).toBe('p:9112223344');
     expect(findPatient(r.data, r.key, TODAY)?.visits).toHaveLength(2);
+  });
+
+  it('аллергия и примечание сохраняются в карточке и не теряются, когда появился телефон', () => {
+    let d = base();
+    d = visit(d, 'Игорь М.', undefined, '2026-12-01').data;
+    const key = 'n:' + nameKey('Игорь М.');
+    d = setPatientInfo(d, key, { allergy: true, allergyNote: ' лидокаин ', note: 'Боится уколов' });
+    expect(findPatient(d, key, TODAY)!.info).toEqual({ allergy: true, allergyNote: 'лидокаин', note: 'Боится уколов' });
+    // Новая запись того же человека, теперь с телефоном: карточка получила новый адрес, сведения на месте.
+    d = visit(d, 'Игорь М.', '+7 911 222-33-44', '2026-12-20').data;
+    const list = patients(d, TODAY);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.key).toBe('p:9112223344');
+    expect(list[0]!.info.allergy).toBe(true);
+    // Перезапись по новому адресу убирает старую копию.
+    d = setPatientInfo(d, 'p:9112223344', { allergy: false, allergyNote: 'лидокаин' });
+    expect(d.patientInfo).toEqual({ 'p:9112223344': { allergy: false } });
+  });
+
+  it('тёзка с другим телефоном не получает чужую аллергию', () => {
+    let d = base();
+    d = visit(d, 'Анна К.', '+7 900 000-00-01', '2026-12-01').data;
+    d = visit(d, 'Анна К.', '+7 900 000-00-02', '2026-12-02').data;
+    d = setPatientInfo(d, 'p:9000000001', { allergy: true });
+    expect(findPatient(d, 'p:9000000002', TODAY)!.info).toEqual({});
+  });
+
+  it('правка телефона переносит аллергию', () => {
+    let d = base();
+    d = visit(d, 'Игорь М.', undefined, '2026-12-01').data;
+    const key = 'n:' + nameKey('Игорь М.');
+    d = setPatientInfo(d, key, { allergy: true, note: 'заметка' });
+    const r = editPatient(d, key, { name: 'Игорь М.', phone: '+7 911 222-33-44' }, TODAY);
+    expect(findPatient(r.data, r.key, TODAY)!.info).toEqual({ allergy: true, note: 'заметка' });
+    expect(Object.keys(r.data.patientInfo)).toEqual(['p:9112223344']);
   });
 
   it('ФИО для нового плана', () => {

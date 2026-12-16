@@ -5,12 +5,14 @@
 // присоединяются по имени: «Орлова М.» = «Орлова Марина» = план «Орлова Марина Ивановна».
 
 import { debt, paid } from '../calc/calc';
-import type { AppData, Appointment, IsoDate, Plan } from '../calc/types';
+import type { AppData, Appointment, IsoDate, PatientInfo, Plan } from '../calc/types';
 import { fullName } from './plans';
 
 export interface Patient {
   /** Постоянный адрес карточки: 'p:9001234567' (телефон) или 'n:марина орлова' (имя). */
   key: string;
+  /** Аллергия и примечание. */
+  info: PatientInfo;
   name: string;
   phone?: string;
   /** Все записи, новые сверху. */
@@ -115,7 +117,32 @@ function groups(data: AppData): Group[] {
   return list;
 }
 
-function toPatient(g: Group, today: IsoDate): Patient {
+/**
+ * Все адреса, под которыми могли сохранить сведения этого человека: адрес карточки меняется,
+ * если, например, к записям без телефона добавили телефон.
+ */
+function aliases(g: Group): string[] {
+  const keys = [g.key];
+  if (g.phone) keys.push('p:' + g.phone);
+  // По имени — только записи и планы без телефона: у тёзок с разными телефонами имена совпадают.
+  for (const v of g.visits) {
+    const ph = normPhone(v.phone);
+    keys.push(ph ? 'p:' + ph : 'n:' + nameKey(v.patient));
+  }
+  for (const p of g.plans) {
+    const ph = normPhone(p.phone);
+    keys.push(ph ? 'p:' + ph : 'n:' + nameKey(planName(p)));
+  }
+  return [...new Set(keys)];
+}
+
+function infoOf(data: AppData, g: Group): PatientInfo {
+  const all = data.patientInfo ?? {};
+  for (const k of aliases(g)) if (all[k]) return all[k]!;
+  return {};
+}
+
+function toPatient(g: Group, today: IsoDate, data: AppData): Patient {
   const visits = [...g.visits].sort((x, y) => (y.date + y.time).localeCompare(x.date + x.time));
   const done = visits.filter((a) => a.status === 'done');
   const next = visits
@@ -125,6 +152,7 @@ function toPatient(g: Group, today: IsoDate): Patient {
   const latest = visits[0];
   const p: Patient = {
     key: g.key,
+    info: infoOf(data, g),
     // Полное ФИО из плана, если есть; иначе имя из последней записи.
     name: plan && plan.firstName.trim() ? fullName(plan) : latest?.patient ?? plan?.patient ?? 'Без имени',
     visits,
@@ -145,7 +173,7 @@ function toPatient(g: Group, today: IsoDate): Patient {
 /** Все пациенты: сначала с ближайшим визитом, потом с долгом, потом по последнему визиту. */
 export function patients(data: AppData, today: IsoDate): Patient[] {
   return groups(data)
-    .map((g) => toPatient(g, today))
+    .map((g) => toPatient(g, today, data))
     .sort(
       (x, y) =>
         (x.next ? 0 : 1) - (y.next ? 0 : 1) ||
@@ -208,7 +236,34 @@ export function editPatient(data: AppData, key: string, input: { name: string; p
   }
   const ph = normPhone(phone);
   const newKey = ph ? 'p:' + ph : ids.size ? 'n:' + nameKey(name) : key;
-  return { data: d, key: findPatient(d, newKey, today) ? newKey : (findPatient(d, key, today)?.key ?? newKey) };
+  const finalKey = findPatient(d, newKey, today) ? newKey : (findPatient(d, key, today)?.key ?? newKey);
+  // Аллергия и примечание переходят вместе с человеком (при соединении двух карточек — объединяются).
+  const g = groups(data).find((x) => x.key === key);
+  const cleaned = structuredClone(d);
+  cleaned.patientInfo = { ...(cleaned.patientInfo ?? {}) };
+  if (g) for (const k of aliases(g)) delete cleaned.patientInfo[k];
+  const other = findPatient(cleaned, finalKey, today)?.info ?? {};
+  const merged: PatientInfo = { ...other, ...p.info };
+  if (p.info.allergy === undefined && other.allergy !== undefined) merged.allergy = other.allergy;
+  if (p.info.allergy !== true && other.allergy === true) Object.assign(merged, { allergy: true, ...(other.allergyNote ? { allergyNote: other.allergyNote } : {}) });
+  if (other.note && p.info.note && other.note !== p.info.note) merged.note = p.info.note + '\n' + other.note;
+  return { data: setPatientInfo(cleaned, finalKey, merged), key: finalKey };
+}
+
+const isEmptyInfo = (i: PatientInfo) => i.allergy === undefined && !i.note && !i.allergyNote;
+
+/** Записать аллергию и примечание в карточку. Старые копии под прежними адресами убираются. */
+export function setPatientInfo(data: AppData, key: string, info: PatientInfo): AppData {
+  const g = groups(data).find((x) => x.key === key);
+  const d = structuredClone(data);
+  d.patientInfo = { ...(d.patientInfo ?? {}) };
+  for (const k of g ? aliases(g) : [key]) delete d.patientInfo[k];
+  const clean: PatientInfo = {};
+  if (info.allergy !== undefined) clean.allergy = info.allergy;
+  if (info.allergy && info.allergyNote?.trim()) clean.allergyNote = info.allergyNote.trim();
+  if (info.note?.trim()) clean.note = info.note.trim();
+  if (!isEmptyInfo(clean)) d.patientInfo[key] = clean;
+  return d;
 }
 
 /** Разложить «Орлова Марина» на фамилию и имя для нового плана. «Игорь М.» — в фамилию целиком. */

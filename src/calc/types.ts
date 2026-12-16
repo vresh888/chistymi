@@ -101,4 +101,15 @@ export interface AppData {
   /** Дни, отмеченные в календаре как смены. */
   shifts: IsoDate[];
   plans: Plan[];
+  /** Сведения карточки пациента по её адресу ('p:телефон' или 'n:имя'), см. src/app/patients.ts. */
+  patientInfo: Record<string, PatientInfo>;
+}
+
+export interface PatientInfo {
+  /** true — аллергик, false — аллергии нет, нет поля — не спрашивали. */
+  allergy?: boolean;
+  /** На что аллергия. */
+  allergyNote?: string;
+  /** Примечание к карточке. */
+  note?: string;
 }
