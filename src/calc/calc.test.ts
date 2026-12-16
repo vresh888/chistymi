@@ -8,7 +8,7 @@ import {
   monthCoverage,
   period,
   rub,
-  serviceRanking,
+  workRanking,
   shiftCost,
   totalDebt,
 } from './calc';
@@ -277,20 +277,52 @@ describe('покрытие аренды месяца', () => {
 
 // ---------- Услуги ----------
 
-describe('рейтинг услуг по доходу за час', () => {
-  it('порядок как в макете', () => {
-    const r = serviceRanking(services);
-    expect(r.map((x) => x.service.name)).toEqual([
-      'Коронка', 'Удаление зуба', 'Лечение каналов', 'Лечение кариеса', 'Профгигиена', 'Консультация',
-    ]);
-    expect(r[0]!.perHour).toBeCloseTo(11000, 6);
+describe('что принесли проделанные работы за месяц', () => {
+  it('считает по принятым записям с их ценой, а не по прайсу; сортирует по заработанному', () => {
+    const crown = { ...appt('2026-12-10', 'crown', 'done'), price: 30000 }; // цена в записи выше прайса
+    const list = [
+      crown,
+      appt('2026-12-12', 'caries', 'done'),
+      appt('2026-12-14', 'caries', 'done'),
+      appt('2026-12-15', 'caries', 'wait'), // не принят — не считается
+      appt('2026-12-15', 'extract', 'no'), // отменён — не считается
+      appt('2026-11-10', 'canal', 'done'), // раньше 30 дней — не считается
+    ];
+    const r = workRanking(data(list, []), '2026-12-16');
+    expect(r.map((x) => x.name)).toEqual(['Коронка', 'Лечение кариеса']);
+    expect(r[0]).toMatchObject({ count: 1, revenue: 30000, materials: 8500, net: 21500, minutes: 90, perHour: 14333 });
+    expect(r[1]).toMatchObject({ count: 2, revenue: 12000, materials: 1800, net: 10200, minutes: 120, perHour: 5100 });
   });
 
-  it('услуга с нулевой длительностью пропускается', () => {
-    expect(serviceRanking([{ id: 'x', name: 'X', price: 100, cost: 0, minutes: 0 }])).toEqual([]);
+  it('визит по плану делится на услуги этапа', () => {
+    const a = { ...appt('2026-12-16', 'caries', 'done'), price: 26000, cost: 4000, minutes: 90, planStepId: 's1' };
+    const d = data([a], []);
+    d.plans = [
+      {
+        id: 'p1', patient: 'Орлова М.', lastName: 'Орлова', firstName: 'Марина', created: '2026-12-01',
+        steps: [{ id: 's1', items: [
+          { id: 'i1', serviceId: 'caries', teeth: '16, 26', price: 6000, qty: 2 },
+          { id: 'i2', serviceId: 'extract', teeth: '38', price: 4000, qty: 1 },
+        ] }],
+      },
+    ];
+    const r = workRanking(d, '2026-12-16');
+    const caries = r.find((x) => x.serviceId === 'caries')!;
+    const extract = r.find((x) => x.serviceId === 'extract')!;
+    expect(caries.count).toBe(2);
+    // Цена 26 000 делится как 12 000 : 4 000.
+    expect(caries.revenue).toBe(19500);
+    expect(extract.revenue).toBe(6500);
+    // Материалы 4 000 делятся как 1 800 : 400, время 90 мин — как 60 : 30.
+    expect(caries.materials + extract.materials).toBe(4000);
+    expect(caries.minutes).toBe(60);
+    expect(extract.minutes).toBe(30);
+  });
+
+  it('нет принятых работ — пусто', () => {
+    expect(workRanking(data([], []), '2026-12-16')).toEqual([]);
   });
 });
-
 // ---------- Мелочи ----------
 
 describe('вспомогательное', () => {

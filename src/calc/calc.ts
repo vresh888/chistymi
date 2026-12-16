@@ -167,19 +167,70 @@ export function monthCoverage(data: AppData, today: IsoDate): MonthCoverage {
   };
 }
 
-// ---------- Услуги: что выгоднее за час ----------
+// ---------- Что принесли проделанные работы ----------
 
-export interface ServiceRate {
-  service: Service;
-  /** (цена − себестоимость) за час работы, до аренды и ассистента. */
+export interface WorkRate {
+  serviceId: string;
+  name: string;
+  /** Сколько раз сделано (для плана — количество по строке этапа, например 4 пломбы). */
+  count: number;
+  /** Цена проделанных работ (по записям, а не по прайсу). */
+  revenue: number;
+  materials: number;
+  /** revenue − materials, до аренды и ассистента. */
+  net: number;
+  minutes: number;
+  /** net за час работы; 0, если время не указано. */
   perHour: number;
 }
 
-export function serviceRanking(services: readonly Service[]): ServiceRate[] {
-  return services
-    .filter((s) => s.minutes > 0)
-    .map((service) => ({ service, perHour: ((service.price - service.cost) / service.minutes) * 60 }))
-    .sort((a, b) => b.perHour - a.perHour);
+/**
+ * Принятые за `days` дней до `end` работы по услугам — по ценам и материалам из самих записей.
+ * Запись этапа плана (несколько услуг в одном визите) делится на услуги этапа: цена — пропорционально
+ * строкам этапа, материалы — по себестоимости услуг, время — по минутам услуг.
+ */
+export function workRanking(data: AppData, end: IsoDate, days = 30): WorkRate[] {
+  const start = addDays(end, -(days - 1));
+  const rows = new Map<string, WorkRate>();
+  const svc = (id: string) => data.services.find((s) => s.id === id);
+  const add = (serviceId: string, count: number, revenue: number, materials: number, minutes: number) => {
+    let r = rows.get(serviceId);
+    if (!r) {
+      r = { serviceId, name: svc(serviceId)?.name ?? 'Услуга удалена', count: 0, revenue: 0, materials: 0, net: 0, minutes: 0, perHour: 0 };
+      rows.set(serviceId, r);
+    }
+    r.count += count;
+    r.revenue += revenue;
+    r.materials += materials;
+    r.minutes += minutes;
+  };
+  const share = (total: number, parts: number[]) => {
+    const sum = parts.reduce((s, x) => s + x, 0);
+    return parts.map((x) => (sum > 0 ? (total * x) / sum : total / parts.length));
+  };
+
+  for (const a of data.appointments) {
+    if (a.status !== 'done' || a.date < start || a.date > end) continue;
+    const step = a.planStepId ? data.plans.flatMap((p) => p.steps).find((s) => s.id === a.planStepId) : undefined;
+    if (!step || step.items.length === 0) {
+      add(a.serviceId, 1, a.price, a.cost, a.minutes);
+      continue;
+    }
+    const items = step.items;
+    const prices = share(a.price, items.map((i) => i.price * i.qty));
+    const costs = share(a.cost, items.map((i) => (svc(i.serviceId)?.cost ?? 0) * i.qty));
+    const mins = share(a.minutes, items.map((i) => svc(i.serviceId)?.minutes ?? 0));
+    items.forEach((i, k) => add(i.serviceId, i.qty, prices[k]!, costs[k]!, mins[k]!));
+  }
+
+  return [...rows.values()]
+    .map((r) => {
+      const revenue = Math.round(r.revenue);
+      const materials = Math.round(r.materials);
+      const net = revenue - materials;
+      return { ...r, revenue, materials, net, minutes: Math.round(r.minutes), perHour: r.minutes > 0 ? Math.round((net / r.minutes) * 60) : 0 };
+    })
+    .sort((x, y) => y.net - x.net || y.perHour - x.perHour);
 }
 
 // ---------- Долги ----------

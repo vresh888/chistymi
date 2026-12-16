@@ -2,7 +2,7 @@
 
 import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
-import { compactRub, debt, debtors, monthCoverage, period, rub, serviceRanking, totalDebt } from '../calc/calc';
+import { compactRub, debt, debtors, monthCoverage, period, rub, totalDebt, workRanking } from '../calc/calc';
 import type { Appointment } from '../calc/types';
 import { payDebt } from '../app/actions';
 import { shortDate, todayIso } from '../app/dates';
@@ -20,6 +20,13 @@ const weekday = (date: string) => {
   return new Date(y, m - 1, d).toLocaleDateString('ru-RU', { weekday: 'short' });
 };
 
+/** 200 → «3 ч 20 мин». */
+function hours(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return (h ? h + ' ч' : '') + (h && m ? ' ' : '') + (m || !h ? m + ' мин' : '');
+}
+
 export function SummaryScreen() {
   const d = data.value!;
   const today = todayIso();
@@ -27,8 +34,8 @@ export function SummaryScreen() {
   const p = period(d, today, per);
   const max = Math.max(1, ...p.days.map((x) => Math.abs(x.net)));
   const cov = monthCoverage(d, today);
-  const ranking = serviceRanking(d.services);
-  const topRate = Math.max(1, ...ranking.map((r) => r.perHour));
+  const ranking = workRanking(d, today, 30);
+  const topNet = Math.max(1, ...ranking.map((r) => r.net));
   const owed = debtors(d);
   const forecast = plansForecast(d);
   const [paying, setPaying] = useState<Appointment | null>(null);
@@ -113,21 +120,37 @@ export function SummaryScreen() {
         </section>
       )}
 
-      {ranking.length > 0 && (
-        <section class="panel">
-          <h2>Что приносит больше за час</h2>
-          <p class="hint">После материалов, до аренды и ассистента</p>
+      <section class="panel">
+        <h2>Что принесло больше всего за 30 дней</h2>
+        <p class="hint">По принятым работам — с ценой и материалами из самих записей, а не из прайса. До аренды и ассистента.</p>
+        {ranking.length === 0 ? (
+          <p class="hint" style={{ marginTop: 8 }}>За 30 дней ещё нет принятых работ. Нажмите «Принял» в записи — работа появится здесь.</p>
+        ) : (
           <div style={{ marginTop: 6 }}>
             {ranking.map((r) => (
               <div class="rank">
-                <div class="card-line"><span>{r.service.name}</span><b class="num">{rub(r.perHour)}/ч</b></div>
-                <div class="meter thin"><i style={{ width: Math.max(0, (r.perHour / topRate) * 100) + '%' }} /></div>
+                <div class="card-line">
+                  <span>{r.name}</span>
+                  <b class="num">{rub(r.net)}</b>
+                </div>
+                <div class="meter thin"><i style={{ width: Math.max(0, (r.net / topNet) * 100) + '%' }} /></div>
+                <div class="card-sub rank-sub">
+                  <span>
+                    × {r.count} · {hours(r.minutes)}
+                    {r.materials > 0 ? ' · материалы ' + rub(r.materials) : ''}
+                  </span>
+                  {r.perHour > 0 && <span class="num">{rub(r.perHour)}/ч</span>}
+                </div>
               </div>
             ))}
+            {ranking.length > 1 && (
+              <p class="hint" style={{ marginTop: 10 }}>
+                Выгоднее всего за час: {[...ranking].sort((a, b) => b.perHour - a.perHour)[0]!.name} — <span class="num">{rub([...ranking].sort((a, b) => b.perHour - a.perHour)[0]!.perHour)}/ч</span>.
+              </p>
+            )}
           </div>
-        </section>
-      )}
-
+        )}
+      </section>
       <section class="panel">
         <h2>{owed.length ? 'Долги пациентов: ' + rub(totalDebt(d)) : 'Долгов нет'}</h2>
         {owed.length === 0 && <p class="hint">Все пациенты расплатились.</p>}
