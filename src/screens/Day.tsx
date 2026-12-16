@@ -21,6 +21,7 @@ import { dayDate, goToPatient, goToPlan, tab, visitDraft } from '../app/nav';
 import { patientOfAppointment, patients, setPatientInfo } from '../app/patients';
 import { AllergyField, AllergyStar, type AllergyValue } from '../ui/AllergyField';
 import { MaterialsSheet, monthToClose, monthWord } from '../ui/MaterialsSheet';
+import { DatePickerSheet } from '../ui/DatePickerSheet';
 import { daysInMonth, shiftMonth } from '../app/month';
 import { planOfAppointment } from '../app/plans';
 import { dayTitle, longDate, shortDate, todayIso, weekdayShort, whenPhrase } from '../app/dates';
@@ -68,6 +69,7 @@ export function DayScreen() {
   const shift = isShift(d, date);
   const find = (id: string) => d.appointments.find((a) => a.id === id);
   const [matOpen, setMatOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
   const closeMonth = date === today ? monthToClose(d.shifts, d.monthMaterials, today, daysInMonth(today.slice(0, 7)), shiftMonth(today.slice(0, 7), -1)) : null;
   // Пациент каждой записи дня — для звёздочки аллергии и ссылки на карточку.
   const people = useMemo(() => {
@@ -100,12 +102,15 @@ export function DayScreen() {
         <button type="button" class="icon-btn" aria-label="Предыдущий день" onClick={() => (currentDate.value = addDays(date, -1))}>
           <IconLeft />
         </button>
-        <div>
-          <h1>{dayTitle(date, today)}</h1>
-          <div class="daybar-sub">
-            {longDate(date)} · {shift ? 'смена' : 'нет смены'}
-          </div>
-        </div>
+        <button type="button" class="date-btn" aria-label={'Выбрать день в календаре. Сейчас: ' + longDate(date)} onClick={() => setPicking(true)}>
+          <h1>
+            {dayTitle(date, today)}
+            <IconDown />
+          </h1>
+          <span class="daybar-sub" style={{ display: 'block' }}>
+            {longDate(date)}{date.slice(0, 4) !== today.slice(0, 4) ? ' ' + date.slice(0, 4) : ''} · {shift ? 'смена' : 'нет смены'}
+          </span>
+        </button>
         <button type="button" class="icon-btn" aria-label="Следующий день" onClick={() => (currentDate.value = addDays(date, 1))}>
           <IconRight />
         </button>
@@ -156,6 +161,18 @@ export function DayScreen() {
             Внести за {monthWord(closeMonth)}
           </button>
         </div>
+      )}
+      {picking && (
+        <DatePickerSheet
+          d={d}
+          value={date}
+          today={today}
+          onClose={() => setPicking(false)}
+          onPick={(nd) => {
+            currentDate.value = nd;
+            setPicking(false);
+          }}
+        />
       )}
       {matOpen && closeMonth && <MaterialsSheet month={closeMonth} onClose={() => setMatOpen(false)} />}
 
