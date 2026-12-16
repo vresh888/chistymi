@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks';
 import { rub } from '../calc/calc';
 import type { Service } from '../calc/types';
 import { addService, deleteService, openWithService, updateService, type ServiceInput } from '../app/actions';
+import { importPriceList, missingFromPriceList } from '../app/priceList';
 import { commit, data } from '../app/store';
 import { IconPlus, IconRight } from '../ui/icons';
 import { MoneyInput } from '../ui/MoneyInput';
@@ -12,6 +13,8 @@ import { Sheet } from '../ui/Sheet';
 export function ServicesScreen() {
   const d = data.value!;
   const [editing, setEditing] = useState<Service | 'new' | null>(null);
+  const missing = missingFromPriceList(d);
+  const noCost = d.services.filter((s) => s.cost === 0).length;
 
   return (
     <div class="screen">
@@ -32,6 +35,33 @@ export function ServicesScreen() {
         </div>
       )}
 
+      {missing > 0 && (
+        <section class="notice" style={{ marginBottom: 14 }}>
+          <h2 style={{ fontSize: 17 }}>Прайс с сайта dr-kilikyan.ru</h2>
+          <p class="hint">
+            {d.services.length === 0 ? 'Можно сразу добавить услуги' : 'Можно добавить недостающие услуги'} с ценами сайта ({missing} шт.). Материалов на сайте нет — их нужно будет вписать; минуты указаны примерно.
+          </p>
+          <div class="btn-row">
+            <button
+              type="button"
+              class="btn btn-primary"
+              onClick={() => {
+                const r = importPriceList(d);
+                commit(r.data, 'Добавлено услуг из прайса: ' + r.added);
+              }}
+            >
+              Добавить из прайса
+            </button>
+          </div>
+        </section>
+      )}
+
+      {noCost > 0 && (
+        <p class="warn-text" style={{ margin: '0 4px 12px' }}>
+          Не указаны материалы: {noCost}. Пока их нет, «Чистыми» будет больше, чем на самом деле. Нажмите на услугу, чтобы вписать.
+        </p>
+      )}
+
       <div class="list">
         {d.services.map((s) => (
           <button type="button" class="card svc" onClick={() => setEditing(s)} aria-label={'Изменить услугу: ' + s.name}>
@@ -40,7 +70,10 @@ export function ServicesScreen() {
                 <b>{s.name}</b>
                 <b class="num">{rub(s.price)}</b>
               </span>
-              <span class="card-sub" style={{ display: 'block' }}>{s.minutes} мин · материалы {rub(s.cost)}</span>
+              <span class="card-sub" style={{ display: 'block' }}>
+                {s.minutes} мин ·{' '}
+                {s.cost === 0 ? <span style={{ color: 'var(--warn)', fontWeight: 600 }}>материалы не указаны</span> : 'материалы ' + rub(s.cost)}
+              </span>
               <span class="status status-done" style={{ display: 'block', marginTop: 2 }}>Остаётся {rub(s.price - s.cost)}</span>
             </span>
             <span class="dim" aria-hidden="true"><IconRight /></span>
