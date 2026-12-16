@@ -306,3 +306,12 @@ export function whatsappUrl(phone: string | undefined, text: string): string | n
   const p = normalizePhone(phone);
   return p ? 'https://wa.me/' + p + '?text=' + encodeURIComponent(text) : null;
 }
+
+/** Внести материалы и лабораторию за месяц 'ГГГГ-ММ' одной суммой; null — убрать. */
+export function setMonthMaterials(data: AppData, month: string, amount: number | null): AppData {
+  const d = clone(data);
+  d.monthMaterials = { ...(d.monthMaterials ?? {}) };
+  if (amount === null) delete d.monthMaterials[month];
+  else d.monthMaterials[month] = Math.max(0, Math.round(amount));
+  return d;
+}

@@ -20,6 +20,8 @@ import {
 import { dayDate, goToPatient, goToPlan, tab, visitDraft } from '../app/nav';
 import { patientOfAppointment, patients, setPatientInfo } from '../app/patients';
 import { AllergyField, AllergyStar, type AllergyValue } from '../ui/AllergyField';
+import { MaterialsSheet, monthToClose, monthWord } from '../ui/MaterialsSheet';
+import { daysInMonth, shiftMonth } from '../app/month';
 import { planOfAppointment } from '../app/plans';
 import { dayTitle, longDate, shortDate, todayIso, weekdayShort, whenPhrase } from '../app/dates';
 import { commit, data, replaceAll, showToast } from '../app/store';
@@ -65,6 +67,8 @@ export function DayScreen() {
   const nextId = date === today ? open[0]?.id : undefined;
   const shift = isShift(d, date);
   const find = (id: string) => d.appointments.find((a) => a.id === id);
+  const [matOpen, setMatOpen] = useState(false);
+  const closeMonth = date === today ? monthToClose(d.shifts, d.monthMaterials, today, daysInMonth(today.slice(0, 7)), shiftMonth(today.slice(0, 7), -1)) : null;
   // Пациент каждой записи дня — для звёздочки аллергии и ссылки на карточку.
   const people = useMemo(() => {
     const m = new Map<string, ReturnType<typeof patients>[number]>();
@@ -122,7 +126,7 @@ export function DayScreen() {
           <div class="hero-more">
             <div class="rows">
               <div><span>Получено</span><b>{rub(r.received)}</b></div>
-              <div><span>Материалы и лаборатория</span><b>{rub(-r.materials)}</b></div>
+              <div><span>Материалы и лаборатория</span><b>за месяц, в «Итогах»</b></div>
               {shift ? (
                 <>
                   <div><span>Ассистент</span><b>{rub(-r.assistant)}</b></div>
@@ -142,6 +146,18 @@ export function DayScreen() {
           </div>
         )}
       </section>
+
+      {closeMonth && (
+        <div class="notice notice-warn">
+          <span>
+            Конец месяца: внесите материалы и лабораторию за {monthWord(closeMonth)} одной суммой — тогда «Итоги» покажут, сколько вы заработали за месяц.
+          </span>
+          <button type="button" class="btn btn-ghost" onClick={() => setMatOpen(true)}>
+            Внести за {monthWord(closeMonth)}
+          </button>
+        </div>
+      )}
+      {matOpen && closeMonth && <MaterialsSheet month={closeMonth} onClose={() => setMatOpen(false)} />}
 
       {!shift && active.length > 0 && (
         <div class="notice notice-warn">
@@ -169,7 +185,7 @@ export function DayScreen() {
 
       {d.services.length === 0 ? (
         <div class="notice">
-          <span>Чтобы записывать пациентов, сначала добавьте услуги: цену, материалы и время.</span>
+          <span>Чтобы записывать пациентов, сначала добавьте услуги: цену и время.</span>
           <button type="button" class="btn btn-primary" onClick={() => (tab.value = 'services')}>Перейти к услугам</button>
         </div>
       ) : (
@@ -299,7 +315,7 @@ function AppointmentCard({ a, service, plan, isNext, onOpen, onAccept, onConfirm
   let status = STATUS[a.status];
   if (a.status === 'done') {
     const p = paid(a);
-    status += p >= a.price ? ' · чистыми до аренды ' + rub(p - a.cost) : ' · оплачено ' + rub(p);
+    status += p >= a.price ? ' · оплачено ' + rub(p) : ' · оплачено ' + rub(p) + ' из ' + rub(a.price);
   }
   const owed = debt(a);
   return (
@@ -369,7 +385,7 @@ function AcceptSheet({
   onDone: (input: { paid: number; cost: number; next?: { date: string; time: string } }) => void;
 }) {
   const [pay, setPay] = useState(a.price);
-  const [cost, setCost] = useState(a.cost);
+
   const [nextDate, setNextDate] = useState('');
   const [nextTime, setNextTime] = useState(a.time);
   const owed = Math.max(0, a.price - pay);
@@ -379,12 +395,9 @@ function AcceptSheet({
       subtitle={dayTitle(a.date, today) + ', ' + a.time + ' · ' + service}
       confirmLabel="Да, принял"
       onClose={onClose}
-      onConfirm={() => onDone({ paid: pay, cost, ...(nextDate ? { next: { date: nextDate, time: nextTime } } : {}) })}
+      onConfirm={() => onDone({ paid: pay, cost: a.cost, ...(nextDate ? { next: { date: nextDate, time: nextTime } } : {}) })}
     >
-      <div class="grid2">
-        <MoneyInput id="acc-pay" label="Пациент заплатил" value={pay} onInput={setPay} />
-        <MoneyInput id="acc-cost" label="Материалы" value={cost} onInput={setCost} />
-      </div>
+      <MoneyInput id="acc-pay" label="Пациент заплатил" value={pay} onInput={setPay} />
       <p class="hint">Цена {rub(a.price)}. Если заплатил меньше, остаток станет долгом.</p>
       <div class="grid2">
         <label class="field" for="acc-next">
@@ -398,7 +411,7 @@ function AcceptSheet({
       </div>
       <div class="pill" style={{ background: 'var(--gum)', marginTop: 0 }}>
         <span>К чистым за день</span>
-        <b class="num">{(pay - cost >= 0 ? '+' : '') + rub(pay - cost)}</b>
+        <b class="num">{'+' + rub(pay)}</b>
       </div>
       {owed > 0 && <p class="warn-text">Долг пациента: {rub(owed)}</p>}
     </Sheet>

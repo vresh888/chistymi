@@ -56,13 +56,8 @@ export function received(data: AppData, date: IsoDate): number {
   return sum(data.appointments, (a) => sum(a.payments.filter((p) => p.date === date), (p) => p.amount));
 }
 
-/** Материалы приёмов, состоявшихся в этот день. */
-export function materials(data: AppData, date: IsoDate): number {
-  return sum(
-    data.appointments.filter((a) => a.date === date && a.status === 'done'),
-    (a) => a.cost,
-  );
-}
+/** Материалы и лаборатория месяца 'ГГГГ-ММ' одной суммой; undefined — врач ещё не внёс. */
+export const monthMaterials = (data: AppData, month: string): number | undefined => data.monthMaterials?.[month];
 
 // ---------- День ----------
 
@@ -70,11 +65,10 @@ export interface DayResult {
   date: IsoDate;
   isShift: boolean;
   received: number;
-  materials: number;
   assistant: number;
   rent: number;
   other: number;
-  /** Чистыми за день. */
+  /** Чистыми за день — без материалов: они вычитаются за месяц одной суммой. */
   net: number;
   /** Сколько будет, если принять всех, кто ещё ждёт или подтвердил, и они заплатят полностью. */
   ifAllAccepted: number;
@@ -86,15 +80,13 @@ export function day(data: AppData, date: IsoDate): DayResult {
   const shift = isShift(data, date);
   const c = shift ? shiftCost(data.settings) : { assistant: 0, rent: 0, other: 0, total: 0 };
   const rec = received(data, date);
-  const mat = materials(data, date);
-  const net = rec - mat - c.total;
+  const net = rec - c.total;
   const todays = data.appointments.filter((a) => a.date === date);
-  const pending = sum(todays.filter(isOpen), (a) => a.price - a.cost);
+  const pending = sum(todays.filter(isOpen), (a) => a.price);
   return {
     date,
     isShift: shift,
     received: rec,
-    materials: mat,
     assistant: c.assistant,
     rent: c.rent,
     other: c.other,
@@ -128,8 +120,10 @@ export function period(data: AppData, end: IsoDate, length: number): PeriodResul
 export interface MonthCoverage {
   /** Аренда и прочие месячные расходы целиком, сколько бы ни было смен. */
   fixedMonthly: number;
-  /** Заработано на аренду: полученные деньги − материалы − ассистент за прошедшие смены. */
+  /** Заработано на аренду: полученные деньги − ассистент за прошедшие смены − материалы месяца (если внесены). */
   earned: number;
+  /** Материалы и лаборатория месяца; undefined — ещё не внесены. */
+  materials: number | undefined;
   /** Сколько ещё осталось заработать; 0, если покрыто. */
   remaining: number;
   /** Сколько сверху после покрытия; 0, если ещё не покрыто. */
@@ -154,16 +148,59 @@ export function monthCoverage(data: AppData, today: IsoDate): MonthCoverage {
   const shiftsDone = monthShifts.filter((d) => d <= today).length;
   const shiftsAhead = monthShifts.length - shiftsDone;
 
-  const earned =
-    sum(passed, (d) => received(data, d) - materials(data, d)) - shiftsDone * s.assistantPerShift;
+  const mat = monthMaterials(data, month);
+  const earned = sum(passed, (d) => received(data, d)) - shiftsDone * s.assistantPerShift - (mat ?? 0);
 
   return {
     fixedMonthly,
     earned,
+    materials: mat,
     remaining: Math.max(0, fixedMonthly - earned),
     surplus: Math.max(0, earned - fixedMonthly),
     shiftsDone,
     shiftsAhead,
+  };
+}
+
+// ---------- Итог месяца ----------
+
+export interface MonthResult {
+  month: string;
+  /** Получено за месяц (по дате оплаты). */
+  received: number;
+  /** Смены, уже прошедшие к 	oday (в прошлом месяце — все). */
+  shifts: number;
+  /** Все смены месяца в календаре. */
+  shiftsPlanned: number;
+  assistant: number;
+  /** Аренда и прочие расходы месяца целиком. */
+  rent: number;
+  other: number;
+  /** Материалы и лаборатория; undefined — ещё не внесены. */
+  materials: number | undefined;
+  /** Чистыми за месяц. Пока материалы не внесены — без них. */
+  net: number;
+}
+
+/** Итог месяца 'ГГГГ-ММ': деньги − ассистент за смены − аренда и прочие целиком − материалы и лаборатория. */
+export function monthResult(data: AppData, month: string, today?: IsoDate): MonthResult {
+  const s = data.settings;
+  const rec = sum(data.appointments, (a) => sum(a.payments.filter((p) => p.date.startsWith(month + '-')), (p) => p.amount));
+  const all = data.shifts.filter((d) => d.startsWith(month + '-'));
+  const shifts = all.filter((d) => !today || d <= today).length;
+  const assistant = shifts * s.assistantPerShift;
+  const other = sum(s.otherMonthly, (e) => e.amount);
+  const mat = monthMaterials(data, month);
+  return {
+    month,
+    received: rec,
+    shifts,
+    shiftsPlanned: all.length,
+    assistant,
+    rent: s.rentMonthly,
+    other,
+    materials: mat,
+    net: rec - assistant - s.rentMonthly - other - (mat ?? 0),
   };
 }
 
@@ -174,34 +211,30 @@ export interface WorkRate {
   name: string;
   /** Сколько раз сделано (для плана — количество по строке этапа, например 4 пломбы). */
   count: number;
-  /** Цена проделанных работ (по записям, а не по прайсу). */
+  /** Цена проделанных работ (по записям, а не по прайсу). Материалы считаются за месяц одной суммой и сюда не входят. */
   revenue: number;
-  materials: number;
-  /** revenue − materials, до аренды и ассистента. */
-  net: number;
   minutes: number;
-  /** net за час работы; 0, если время не указано. */
+  /** revenue за час работы; 0, если время не указано. */
   perHour: number;
 }
 
 /**
- * Принятые за `days` дней до `end` работы по услугам — по ценам и материалам из самих записей.
+ * Принятые за `days` дней до `end` работы по услугам — по ценам из самих записей.
  * Запись этапа плана (несколько услуг в одном визите) делится на услуги этапа: цена — пропорционально
- * строкам этапа, материалы — по себестоимости услуг, время — по минутам услуг.
+ * строкам этапа, время — по минутам услуг.
  */
 export function workRanking(data: AppData, end: IsoDate, days = 30): WorkRate[] {
   const start = addDays(end, -(days - 1));
   const rows = new Map<string, WorkRate>();
   const svc = (id: string) => data.services.find((s) => s.id === id);
-  const add = (serviceId: string, count: number, revenue: number, materials: number, minutes: number) => {
+  const add = (serviceId: string, count: number, revenue: number, minutes: number) => {
     let r = rows.get(serviceId);
     if (!r) {
-      r = { serviceId, name: svc(serviceId)?.name ?? 'Услуга удалена', count: 0, revenue: 0, materials: 0, net: 0, minutes: 0, perHour: 0 };
+      r = { serviceId, name: svc(serviceId)?.name ?? 'Услуга удалена', count: 0, revenue: 0, minutes: 0, perHour: 0 };
       rows.set(serviceId, r);
     }
     r.count += count;
     r.revenue += revenue;
-    r.materials += materials;
     r.minutes += minutes;
   };
   const share = (total: number, parts: number[]) => {
@@ -213,24 +246,22 @@ export function workRanking(data: AppData, end: IsoDate, days = 30): WorkRate[] 
     if (a.status !== 'done' || a.date < start || a.date > end) continue;
     const step = a.planStepId ? data.plans.flatMap((p) => p.steps).find((s) => s.id === a.planStepId) : undefined;
     if (!step || step.items.length === 0) {
-      add(a.serviceId, 1, a.price, a.cost, a.minutes);
+      add(a.serviceId, 1, a.price, a.minutes);
       continue;
     }
     const items = step.items;
     const prices = share(a.price, items.map((i) => i.price * i.qty));
-    const costs = share(a.cost, items.map((i) => (svc(i.serviceId)?.cost ?? 0) * i.qty));
+
     const mins = share(a.minutes, items.map((i) => svc(i.serviceId)?.minutes ?? 0));
-    items.forEach((i, k) => add(i.serviceId, i.qty, prices[k]!, costs[k]!, mins[k]!));
+    items.forEach((i, k) => add(i.serviceId, i.qty, prices[k]!, mins[k]!));
   }
 
   return [...rows.values()]
     .map((r) => {
       const revenue = Math.round(r.revenue);
-      const materials = Math.round(r.materials);
-      const net = revenue - materials;
-      return { ...r, revenue, materials, net, minutes: Math.round(r.minutes), perHour: r.minutes > 0 ? Math.round((net / r.minutes) * 60) : 0 };
+      return { ...r, revenue, minutes: Math.round(r.minutes), perHour: r.minutes > 0 ? Math.round((revenue / r.minutes) * 60) : 0 };
     })
-    .sort((x, y) => y.net - x.net || y.perHour - x.perHour);
+    .sort((x, y) => y.revenue - x.revenue || y.perHour - x.perHour);
 }
 
 // ---------- Долги ----------

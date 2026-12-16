@@ -9,6 +9,7 @@ import {
   deleteExpense,
   deleteService,
   saveExpense,
+  setMonthMaterials,
   updateCosts,
   openWithService,
   updateService,
@@ -68,13 +69,19 @@ describe('подтверждение, приём, перенос, отмена',
     expect(confirmVisit(data, id).appointments[0]!.status).toBe('ok');
   });
 
-  it('принял полностью: доход и материалы попадают в день приёма', () => {
+  it('принял полностью: доход попадает в день приёма, материалы — нет (они за месяц)', () => {
     const { data, id } = withVisit();
     const { data: d } = acceptVisit(data, id, { paid: 6000, cost: 900 });
     const r = day(d, '2026-12-16');
     expect(r.received).toBe(6000);
-    expect(r.materials).toBe(900);
-    expect(r.net).toBe(6000 - 900 - 13500);
+    expect(r.net).toBe(6000 - 13500);
+  });
+
+  it('материалы и лаборатория за месяц: внести, поменять, убрать', () => {
+    let d = setMonthMaterials(base(), '2026-12', 41250.4);
+    expect(d.monthMaterials).toEqual({ '2026-12': 41250 });
+    d = setMonthMaterials(d, '2026-12', null);
+    expect(d.monthMaterials).toEqual({});
   });
 
   it('принял с недоплатой: остаток становится долгом', () => {

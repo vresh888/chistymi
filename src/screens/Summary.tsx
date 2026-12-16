@@ -2,11 +2,13 @@
 
 import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
-import { compactRub, debt, debtors, monthCoverage, period, rub, totalDebt, workRanking } from '../calc/calc';
+import { compactRub, debt, debtors, monthCoverage, monthResult, period, rub, totalDebt, workRanking } from '../calc/calc';
 import type { Appointment } from '../calc/types';
 import { payDebt } from '../app/actions';
 import { shortDate, todayIso } from '../app/dates';
-import { monthTitle } from '../app/month';
+import { monthTitle, shiftMonth } from '../app/month';
+import { IconLeft, IconRight } from '../ui/icons';
+import { MaterialsSheet, monthWord } from '../ui/MaterialsSheet';
 import { openPlanId, tab } from '../app/nav';
 import { plansForecast } from '../app/plans';
 import { commit, data } from '../app/store';
@@ -35,7 +37,10 @@ export function SummaryScreen() {
   const max = Math.max(1, ...p.days.map((x) => Math.abs(x.net)));
   const cov = monthCoverage(d, today);
   const ranking = workRanking(d, today, 30);
-  const topNet = Math.max(1, ...ranking.map((r) => r.net));
+  const topNet = Math.max(1, ...ranking.map((r) => r.revenue));
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [matOpen, setMatOpen] = useState(false);
+  const mr = monthResult(d, month, today);
   const owed = debtors(d);
   const forecast = plansForecast(d);
   const [paying, setPaying] = useState<Appointment | null>(null);
@@ -97,10 +102,43 @@ export function SummaryScreen() {
         </h2>
         <div class="meter"><i style={{ width: coveredPct + '%' }} /></div>
         <p class="hint">
-          Заработано на аренду {rub(Math.max(0, cov.earned))} из {rub(cov.fixedMonthly)} за {shiftsWord(cov.shiftsDone)}.
+          Заработано на аренду {rub(Math.max(0, cov.earned))} из {rub(cov.fixedMonthly)} за {shiftsWord(cov.shiftsDone)}{cov.materials === undefined ? ' (материалы месяца ещё не внесены)' : ''}.
           {cov.shiftsAhead > 0 ? ' Впереди ещё ' + shiftsWord(cov.shiftsAhead) + '.' : ''}
         </p>
       </section>
+
+      <section class="panel" aria-label="Итог месяца">
+        <div class="month-head">
+          <button type="button" class="icon-btn" aria-label="Предыдущий месяц" onClick={() => setMonth(shiftMonth(month, -1))}>
+            <IconLeft />
+          </button>
+          <h2>Итог: {monthWord(month)}</h2>
+          <button type="button" class="icon-btn" aria-label="Следующий месяц" disabled={month >= today.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))}>
+            <IconRight />
+          </button>
+        </div>
+        <div class="rows month-rows">
+          <div><span>Получено</span><b>{rub(mr.received)}</b></div>
+          <div><span>Ассистент, {shiftsWord(mr.shifts)}{mr.shiftsPlanned > mr.shifts ? ' из ' + mr.shiftsPlanned : ''}</span><b>{rub(-mr.assistant)}</b></div>
+          <div><span>Аренда</span><b>{rub(-mr.rent)}</b></div>
+          {mr.other > 0 && <div><span>Прочие расходы</span><b>{rub(-mr.other)}</b></div>}
+          <div>
+            <span>Материалы и лаборатория</span>
+            {mr.materials === undefined ? (
+              <button type="button" class="link-btn" onClick={() => setMatOpen(true)}>+ Внести</button>
+            ) : (
+              <button type="button" class="link-btn num" onClick={() => setMatOpen(true)}>{rub(-mr.materials)}</button>
+            )}
+          </div>
+          <div class="month-total"><span>Чистыми за месяц</span><b>{rub(mr.net)}</b></div>
+        </div>
+        {mr.materials === undefined && (
+          <p class="warn-text" style={{ marginTop: 8 }}>
+            Материалы и лаборатория за {monthWord(month)} ещё не внесены — итог пока без них. Внесите одной суммой в конце месяца.
+          </p>
+        )}
+      </section>
+      {matOpen && <MaterialsSheet month={month} onClose={() => setMatOpen(false)} />}
 
       {forecast.booked + forecast.unbooked > 0 && (
         <section class="panel">
@@ -122,7 +160,7 @@ export function SummaryScreen() {
 
       <section class="panel">
         <h2>Что принесло больше всего за 30 дней</h2>
-        <p class="hint">По принятым работам — с ценой и материалами из самих записей, а не из прайса. До аренды и ассистента.</p>
+        <p class="hint">По принятым работам — по цене из самих записей, а не из прайса. Материалы и аренда сюда не входят: они считаются за месяц.</p>
         {ranking.length === 0 ? (
           <p class="hint" style={{ marginTop: 8 }}>За 30 дней ещё нет принятых работ. Нажмите «Принял» в записи — работа появится здесь.</p>
         ) : (
@@ -131,13 +169,12 @@ export function SummaryScreen() {
               <div class="rank">
                 <div class="card-line">
                   <span>{r.name}</span>
-                  <b class="num">{rub(r.net)}</b>
+                  <b class="num">{rub(r.revenue)}</b>
                 </div>
-                <div class="meter thin"><i style={{ width: Math.max(0, (r.net / topNet) * 100) + '%' }} /></div>
+                <div class="meter thin"><i style={{ width: Math.max(0, (r.revenue / topNet) * 100) + '%' }} /></div>
                 <div class="card-sub rank-sub">
                   <span>
                     × {r.count} · {hours(r.minutes)}
-                    {r.materials > 0 ? ' · материалы ' + rub(r.materials) : ''}
                   </span>
                   {r.perHour > 0 && <span class="num">{rub(r.perHour)}/ч</span>}
                 </div>

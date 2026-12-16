@@ -24,6 +24,7 @@ export function emptyData(): AppData {
     shifts: [],
     plans: [],
     patientInfo: {},
+    monthMaterials: {},
   };
 }
 
@@ -184,7 +185,20 @@ export function validateData(x: unknown): AppData {
     plans: x.plans === undefined ? [] : arr(x, 'plans', 'планы').map(plan),
     // Карточек нет в данных старых версий — тогда пусто.
     patientInfo: x.patientInfo === undefined ? {} : patientInfoMap(x.patientInfo),
+    // Материалов за месяц нет в данных старых версий — тогда пусто.
+    monthMaterials: x.monthMaterials === undefined ? {} : monthMap(x.monthMaterials),
   };
+}
+
+function monthMap(x: unknown): Record<string, number> {
+  const w = 'материалы за месяц';
+  if (!isObj(x)) fail(w);
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(x)) {
+    if (!/^\d{4}-\d{2}$/.test(k) || typeof v !== 'number' || !Number.isFinite(v) || v < 0) fail(w);
+    out[k] = v;
+  }
+  return out;
 }
 
 function patientInfoMap(x: unknown): Record<string, PatientInfo> {

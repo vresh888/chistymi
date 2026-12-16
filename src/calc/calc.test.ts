@@ -8,6 +8,7 @@ import {
   monthCoverage,
   period,
   rub,
+  monthResult,
   workRanking,
   shiftCost,
   totalDebt,
@@ -59,7 +60,7 @@ function data(appointments: Appointment[], shifts: IsoDate[], other = 0): AppDat
     services,
     appointments,
     shifts,
-    plans: [], patientInfo: {},
+    plans: [], patientInfo: {}, monthMaterials: {},
   };
 }
 
@@ -93,17 +94,16 @@ describe('стоимость смены', () => {
 // ---------- День ----------
 
 describe('чистыми за день', () => {
-  it('контрольный пример из CLAUDE.md: получено 30 000, материалы 5 000 → 11 500', () => {
+  it('контрольный пример из CLAUDE.md: получено 30 000 → 30 000 − 6 000 − 7 500 = 16 500; материалы записи не вычитаются', () => {
     const a = appt('2026-12-16', 'caries', 'done', 30000);
     a.price = 30000;
-    a.cost = 5000;
+    a.cost = 5000; // старые данные: материалы в записи больше не учитываются
     const r = day(data([a], ['2026-12-16']), '2026-12-16');
     expect(r.received).toBe(30000);
-    expect(r.materials).toBe(5000);
-    expect(r.net).toBe(11500);
+    expect(r.net).toBe(16500);
   });
 
-  it('пример из макета: три приёма, один с долгом → 6 500, если примут всех 21 800', () => {
+  it('три приёма, один с долгом → 16 500, если примут всех 34 500', () => {
     const d = '2026-12-16';
     const list = [
       appt(d, 'caries', 'done'),
@@ -114,9 +114,8 @@ describe('чистыми за день', () => {
     ];
     const r = day(data(list, [d]), d);
     expect(r.received).toBe(30000);
-    expect(r.materials).toBe(10000);
-    expect(r.net).toBe(6500);
-    expect(r.ifAllAccepted).toBe(21800);
+    expect(r.net).toBe(16500);
+    expect(r.ifAllAccepted).toBe(16500 + 6000 + 12000);
     expect(r.debts).toBe(6000);
   });
 
@@ -132,18 +131,11 @@ describe('чистыми за день', () => {
     expect(r.net).toBe(0);
   });
 
-  it('отменённый визит не даёт ни дохода, ни материалов', () => {
+  it('отменённый визит не даёт дохода', () => {
     const d = '2026-12-16';
     const r = day(data([appt(d, 'crown', 'no')], [d]), d);
     expect(r.received).toBe(0);
-    expect(r.materials).toBe(0);
     expect(r.ifAllAccepted).toBe(r.net);
-  });
-
-  it('материалы считаются только у состоявшихся приёмов', () => {
-    const d = '2026-12-16';
-    const r = day(data([appt(d, 'crown', 'ok'), appt(d, 'canal', 'wait')], [d]), d);
-    expect(r.materials).toBe(0);
   });
 });
 
@@ -162,14 +154,12 @@ describe('долги', () => {
     expect(debt(appt('2026-12-09', 'consult', 'done', 2000))).toBe(0);
   });
 
-  it('оплата долга идёт в доход дня, когда её получили, а материалы — в день приёма', () => {
+  it('оплата долга идёт в доход дня, когда её получили', () => {
     const a = appt('2026-12-09', 'canal', 'done', 8500);
     a.payments.push({ date: '2026-12-16', amount: 3500 });
     const dd = data([a], ['2026-12-09', '2026-12-16']);
     expect(day(dd, '2026-12-09').received).toBe(8500);
-    expect(day(dd, '2026-12-09').materials).toBe(1800);
     expect(day(dd, '2026-12-16').received).toBe(3500);
-    expect(day(dd, '2026-12-16').materials).toBe(0);
     expect(debt(a)).toBe(0);
   });
 
@@ -209,16 +199,16 @@ describe('долги', () => {
 describe('итоги за период', () => {
   it('7 дней: сумма, число смен и среднее за смену', () => {
     const list = [
-      appt('2026-12-11', 'crown', 'done'), // 25 000 − 8 500 = 16 500
-      appt('2026-12-14', 'canal', 'done'), // 12 000 − 1 800 = 10 200
-      appt('2026-12-14', 'clean', 'done'), // 5 000 − 600 = 4 400
+      appt('2026-12-11', 'crown', 'done'), // 25 000
+      appt('2026-12-14', 'canal', 'done'), // 12 000
+      appt('2026-12-14', 'clean', 'done'), // 5 000
     ];
     const p = period(data(list, ['2026-12-11', '2026-12-14']), '2026-12-16', 7);
     expect(p.days.map((d) => d.date)).toEqual([
       '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16',
     ]);
     expect(p.shifts).toBe(2);
-    expect(p.total).toBe(16500 + 10200 + 4400 - 2 * 13500);
+    expect(p.total).toBe(25000 + 12000 + 5000 - 2 * 13500);
     expect(p.avgPerShift).toBe(p.total / 2);
   });
 
@@ -238,11 +228,14 @@ describe('итоги за период', () => {
 describe('покрытие аренды месяца', () => {
   it('аренда за месяц полная при 10 сменах', () => {
     const shifts = decShifts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    const list = shifts.map((d) => appt(d, 'crown', 'done')); // 16 500 после материалов
-    const m = monthCoverage(data(list, shifts), '2026-12-31');
+    const list = shifts.map((d) => appt(d, 'crown', 'done')); // по 25 000
+    const dd = data(list, shifts);
+    dd.monthMaterials = { '2026-12': 85000 };
+    const m = monthCoverage(dd, '2026-12-31');
     expect(m.fixedMonthly).toBe(90000);
     expect(m.shiftsDone).toBe(10);
-    expect(m.earned).toBe(10 * (16500 - 6000));
+    expect(m.materials).toBe(85000);
+    expect(m.earned).toBe(10 * (25000 - 6000) - 85000);
     expect(m.surplus).toBe(105000 - 90000);
     expect(m.remaining).toBe(0);
   });
@@ -261,7 +254,8 @@ describe('покрытие аренды месяца', () => {
     const m = monthCoverage(data([appt('2026-12-02', 'crown', 'done')], shifts), '2026-12-16');
     expect(m.shiftsDone).toBe(7);
     expect(m.shiftsAhead).toBe(5);
-    expect(m.earned).toBe(16500 - 7 * 6000);
+    expect(m.earned).toBe(25000 - 7 * 6000);
+    expect(m.materials).toBeUndefined();
   });
 
   it('дни прошлого месяца и будущие дни не попадают', () => {
@@ -272,6 +266,24 @@ describe('покрытие аренды месяца', () => {
 
   it('прочие расходы добавляются к аренде месяца', () => {
     expect(monthCoverage(data([], [], 2400), '2026-12-16').fixedMonthly).toBe(92400);
+  });
+});
+
+describe('итог месяца с материалами и лабораторией одной суммой', () => {
+  it('получено − ассистент за смены − аренда и прочие целиком − материалы месяца', () => {
+    const a = appt('2026-12-16', 'caries', 'done', 30000);
+    a.payments.push({ date: '2027-01-05', amount: 1000 }); // январская оплата — в январь
+    const dd = data([a], decShifts([2, 16]), 13000);
+    let m = monthResult(dd, '2026-12');
+    expect(m.materials).toBeUndefined();
+    expect(m).toMatchObject({ received: 30000, shifts: 2, assistant: 12000, rent: 90000, other: 13000, net: 30000 - 12000 - 90000 - 13000 });
+    dd.monthMaterials = { '2026-12': 5000 };
+    m = monthResult(dd, '2026-12');
+    expect(m.materials).toBe(5000);
+    expect(m.net).toBe(30000 - 12000 - 90000 - 13000 - 5000);
+    expect(monthResult(dd, '2027-01').received).toBe(1000);
+    // Середина месяца: ассистент только за прошедшие смены.
+    expect(monthResult(dd, '2026-12', '2026-12-10')).toMatchObject({ shifts: 1, shiftsPlanned: 2, assistant: 6000 });
   });
 });
 
@@ -290,8 +302,8 @@ describe('что принесли проделанные работы за ме�
     ];
     const r = workRanking(data(list, []), '2026-12-16');
     expect(r.map((x) => x.name)).toEqual(['Коронка', 'Лечение кариеса']);
-    expect(r[0]).toMatchObject({ count: 1, revenue: 30000, materials: 8500, net: 21500, minutes: 90, perHour: 14333 });
-    expect(r[1]).toMatchObject({ count: 2, revenue: 12000, materials: 1800, net: 10200, minutes: 120, perHour: 5100 });
+    expect(r[0]).toMatchObject({ count: 1, revenue: 30000, minutes: 90, perHour: 20000 });
+    expect(r[1]).toMatchObject({ count: 2, revenue: 12000, minutes: 120, perHour: 6000 });
   });
 
   it('визит по плану делится на услуги этапа', () => {
@@ -313,8 +325,7 @@ describe('что принесли проделанные работы за ме�
     // Цена 26 000 делится как 12 000 : 4 000.
     expect(caries.revenue).toBe(19500);
     expect(extract.revenue).toBe(6500);
-    // Материалы 4 000 делятся как 1 800 : 400, время 90 мин — как 60 : 30.
-    expect(caries.materials + extract.materials).toBe(4000);
+    // Время 90 мин — как 60 : 30.
     expect(caries.minutes).toBe(60);
     expect(extract.minutes).toBe(30);
   });
