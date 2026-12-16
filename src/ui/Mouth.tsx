@@ -25,7 +25,7 @@ export function Mouth({ milk, selected, marks, onToggle, compact }: Props) {
       aria-label={milk ? 'Молочные зубы' : 'Зубы'}
     >
       <text x={cx} y={180} class="mouth-cap">верхняя</text>
-      <path d={`M${cx - 60},198 H${cx + 60}`} stroke="#e9b6ae" stroke-dasharray="3 4" />
+      <path d={`M${cx - 60},198 H${cx + 60}`} stroke="#c9d3e3" stroke-dasharray="3 4" />
       <text x={cx} y={228} class="mouth-cap">нижняя</text>
       <text x={12} y={202} class="mouth-side">П</text>
       <text x={ARCH_W - 20} y={202} class="mouth-side">Л</text>

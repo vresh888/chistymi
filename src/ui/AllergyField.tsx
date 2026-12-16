@@ -14,13 +14,13 @@ export function AllergyField({ id, value, onChange }: { id: string; value: Aller
   return (
     <div class="field">
       <span id={id + '-l'}>Аллергия</span>
-      <div class="seg" role="radiogroup" aria-labelledby={id + '-l'}>
+      <div class="tri" role="radiogroup" aria-labelledby={id + '-l'}>
         {opts.map(([label, v]) => (
           <button
             type="button"
             role="radio"
             aria-checked={value.allergy === v}
-            class={'seg-btn' + (value.allergy === v ? ' on' : '') + (v === true ? ' danger' : '')}
+            class={'tri-btn' + (value.allergy === v ? ' on' : '') + (v === true ? ' danger' : '')}
             onClick={() => onChange({ ...value, allergy: v })}
           >
             {label}

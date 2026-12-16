@@ -56,7 +56,7 @@ function CostsSection() {
 
       <div class="pill" style={{ background: 'var(--gum)', marginTop: 14, display: 'block' }}>
         <div class="card-line"><span>Итого за смену</span><b class="num">{rub(c.total)}</b></div>
-        <div class="hint" style={{ color: '#5e3a45', marginTop: 2 }}>
+        <div class="hint" style={{ color: '#5a6679', marginTop: 2 }}>
           ассистент {rub(c.assistant)} + аренда {rub(c.rent)}
           {c.other > 0 ? ' + прочие ' + rub(c.other) : ''}
         </div>

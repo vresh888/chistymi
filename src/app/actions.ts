@@ -153,6 +153,17 @@ export function cancelVisit(data: AppData, id: string): AppData {
   return d;
 }
 
+/**
+ * Удалить запись совсем (ошибочная, дубль). Пропадают и её оплаты — доход дня пересчитается.
+ * Этап плана, если запись была по плану, снова становится «не записан».
+ */
+export function deleteAppointment(data: AppData, id: string): AppData {
+  const d = clone(data);
+  find(d, id);
+  d.appointments = d.appointments.filter((a) => a.id !== id);
+  return d;
+}
+
 /** Вернуть принятый или отменённый визит в запланированные. Оплата убирается. */
 export function reopenVisit(data: AppData, id: string): AppData {
   const d = clone(data);

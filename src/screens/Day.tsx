@@ -8,6 +8,7 @@ import {
   addAppointment,
   cancelVisit,
   confirmVisit,
+  deleteAppointment,
   editAppointment,
   findOverlap,
   moveVisit,
@@ -31,7 +32,7 @@ import { Sheet } from '../ui/Sheet';
 const currentDate = dayDate;
 
 type SheetState =
-  | { kind: 'accept' | 'confirm' | 'move' | 'edit'; id: string }
+  | { kind: 'accept' | 'confirm' | 'move' | 'edit' | 'delete'; id: string }
   | { kind: 'new' }
   | null;
 
@@ -192,6 +193,7 @@ export function DayScreen() {
               onMove={() => setSheet({ kind: 'move', id: a.id })}
               onRemind={() => remind(a)}
               allergic={people.get(a.id)?.info.allergy === true}
+              onDelete={() => setSheet({ kind: 'delete', id: a.id })}
               onPatient={() => goToPatient(people.get(a.id)?.key ?? null)}
             />
           ))}
@@ -222,6 +224,25 @@ export function DayScreen() {
           }}
         />
       )}
+      {sheet?.kind === 'delete' && sel && (
+        <Sheet
+          title={'Удалить запись: ' + sel.patient + '?'}
+          subtitle={dayTitle(sel.date, today) + ', ' + sel.time + ' · ' + serviceName(d, sel.serviceId)}
+          confirmLabel="Да, удалить"
+          danger
+          onClose={close}
+          onConfirm={() => {
+            commit(deleteAppointment(d, sel.id), sel.patient + ': запись удалена');
+            close();
+          }}
+        >
+          <p class="hint">
+            Запись исчезнет из календаря, карточки пациента и истории
+            {sel.payments.length ? ', а её оплата (' + rub(paid(sel)) + ') — из дохода дня' : ''}
+            {planOfAppointment(d, sel) ? '. Этап плана снова станет «не записан»' : ''}. Если пациент просто не пришёл — лучше «Пациент отменил визит» в самой записи.
+          </p>
+        </Sheet>
+      )}
       {sheet?.kind === 'move' && sel && (
         <MoveSheet
           a={sel}
@@ -243,6 +264,7 @@ export function DayScreen() {
           date={date < today ? today : date}
           today={today}
           onClose={close}
+          onDelete={sel ? () => setSheet({ kind: 'delete', id: sel.id }) : undefined}
           onSave={(next, message, goTo) => {
             commit(next, message);
             if (goTo) currentDate.value = goTo;
@@ -267,10 +289,11 @@ interface CardProps {
   onMove: () => void;
   onRemind: () => void;
   onPatient: () => void;
+  onDelete: () => void;
   allergic: boolean;
 }
 
-function AppointmentCard({ a, service, plan, isNext, onOpen, onAccept, onConfirm, onMove, onRemind, onPatient, allergic }: CardProps) {
+function AppointmentCard({ a, service, plan, isNext, onOpen, onAccept, onConfirm, onMove, onRemind, onPatient, onDelete, allergic }: CardProps) {
   const isOpen = a.status === 'wait' || a.status === 'ok';
   const cls = ['card', isNext && 'next', a.status === 'done' && 'past', a.status === 'no' && 'cancelled'].filter(Boolean).join(' ');
   let status = STATUS[a.status];
@@ -296,9 +319,14 @@ function AppointmentCard({ a, service, plan, isNext, onOpen, onAccept, onConfirm
           </span>
           <span class={'status status-' + a.status} style={{ display: 'block' }}>{status}</span>
         </button>
-        <button type="button" class="plan-link" onClick={onPatient}>
-          {allergic ? <span style={{ color: '#d62839' }}>★ Аллергик · </span> : null}Карточка пациента ›
-        </button>
+        <div class="card-links">
+          <button type="button" class="plan-link" onClick={onPatient}>
+            {allergic ? <span style={{ color: '#d62839' }}>★ Аллергик · </span> : null}Карточка пациента ›
+          </button>
+          <button type="button" class="card-delete" onClick={onDelete} aria-label={'Удалить запись: ' + a.patient + ', ' + a.time}>
+            Удалить
+          </button>
+        </div>
         {plan && (
           <button type="button" class="plan-link" onClick={() => goToPlan(plan.plan.id)}>
             План: этап {plan.index + 1} из {plan.plan.steps.length} ›
@@ -427,6 +455,7 @@ function AppointmentForm({
   d,
   a,
   draft,
+  onDelete,
   date,
   today,
   onClose,
@@ -438,6 +467,7 @@ function AppointmentForm({
   date: string;
   today: string;
   onClose: () => void;
+  onDelete?: (() => void) | undefined;
   onSave: (next: AppData, message: string, goTo?: string) => void;
 }) {
   const first = d.services[0]!;
@@ -568,6 +598,11 @@ function AppointmentForm({
       {a && (a.status === 'done' || a.status === 'no') && (
         <button type="button" class="btn btn-ghost" onClick={() => onSave(reopenVisit(d, a.id), a.patient + ': снова в планах')}>
           Вернуть в запланированные
+        </button>
+      )}
+      {onDelete && (
+        <button type="button" class="link-danger" onClick={onDelete}>
+          Удалить запись
         </button>
       )}
     </Sheet>

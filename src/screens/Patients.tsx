@@ -210,7 +210,7 @@ function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string })
             {p.info.note ? 'Изменить' : '+ Добавить'}
           </button>
         </div>
-        <button type="button" class={'pt-note' + (p.info.note ? '' : ' empty')} onClick={() => setNoteOpen(true)}>
+        <button type="button" class={'pt-note' + (p.info.note ? '' : ' pt-note-empty')} onClick={() => setNoteOpen(true)}>
           {p.info.note || 'Например: боится уколов, сильный рвотный рефлекс, звонить после 18:00.'}
         </button>
         {p.info.allergy === undefined && <p class="hint" style={{ marginTop: 8 }}>Аллергия не указана — отметьте в «Изменить».</p>}
@@ -249,7 +249,7 @@ function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string })
               <p class="hint">Этапов пока нет.</p>
             ) : (
               <>
-                <span class="meter thin" style={{ display: 'block', margin: '8px 0', background: 'rgba(255,255,255,.6)' }}>
+                <span class="meter thin" style={{ display: 'block', margin: '8px 0', background: 'rgba(255,255,255,.8)' }}>
                   <i style={{ width: (sum.done / sum.steps) * 100 + '%' }} />
                 </span>
                 <div class="card-line" style={{ fontSize: 14 }}>

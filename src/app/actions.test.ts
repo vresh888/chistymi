@@ -14,6 +14,7 @@ import {
   updateService,
   cancelVisit,
   confirmVisit,
+  deleteAppointment,
   editAppointment,
   findOverlap,
   moveVisit,
@@ -115,6 +116,20 @@ describe('подтверждение, приём, перенос, отмена',
     const back = reopenVisit(done, id).appointments[0]!;
     expect(back.status).toBe('wait');
     expect(back.payments).toEqual([]);
+  });
+});
+
+describe('удаление записи', () => {
+  it('запись пропадает вместе с оплатой, доход дня пересчитывается, другие записи на месте', () => {
+    const r = withVisit();
+    let d = acceptVisit(r.data, r.id, { paid: 6000, cost: 900 }).data;
+    const other = addAppointment(d, { patient: 'Анна К.', serviceId: 'crown', date: '2026-12-16', time: '10:00' });
+    d = other.data;
+    expect(day(d, '2026-12-16').received).toBe(6000);
+    d = deleteAppointment(d, r.id);
+    expect(d.appointments.map((a) => a.id)).toEqual([other.id]);
+    expect(day(d, '2026-12-16').received).toBe(0);
+    expect(() => deleteAppointment(d, 'нет-такой')).toThrow();
   });
 });
 

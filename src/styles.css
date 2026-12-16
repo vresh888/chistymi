@@ -1,16 +1,21 @@
-/* Дизайн по согласованному макету: тёплый светлый фон, розовый блок суммы, синие кнопки. */
+/* Цвета сайта врача (dr-kilikyan.ru) без золотого: тёмно-синий, белый, светло-серые плашки. */
 
 :root {
   color-scheme: light;
-  --bg: #fff7f5;
+  --bg: #ffffff;
   --card: #ffffff;
-  --ink: #2b0f18;
-  --dim: #7a5560;
-  --line: #f0dedc;
-  --line2: #f5e7e5;
-  --gum: #ffd3ce;
-  --soft: #fff0ee;
-  --accent: #2337ff;
+  /* Светло-серые плашки, как на сайте. */
+  --tile: #eef1f5;
+  /* Синий сайта: кнопки, шапка. */
+  --navy: #0b1b33;
+  --navy2: #2a4470;
+  --ink: #1d2a3f;
+  --dim: #5a6679;
+  --line: #dfe5ee;
+  --line2: #e6ebf2;
+  --gum: #e3e9f2;
+  --soft: #eef1f5;
+  --accent: #0b1b33;
   --good: #1f6b45;
   --wa: #1f8f55;
   --warn: #8a3410;
@@ -79,7 +84,7 @@ button { border: 0; cursor: pointer; background: none; padding: 0; }
 .btn-row { display: flex; gap: 8px; }
 .btn-row > .btn { flex: 1; }
 .icon-btn {
-  width: 44px; height: 44px; border-radius: 14px; background: var(--card);
+  width: 44px; height: 44px; border-radius: 14px; background: var(--tile);
   display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 0 var(--line);
 }
 
@@ -91,12 +96,12 @@ button { border: 0; cursor: pointer; background: none; padding: 0; }
 
 /* ---------- Блок «Чистыми» ---------- */
 
-.hero { margin-top: 12px; background: var(--gum); border-radius: 28px; padding: 6px; }
+.hero { margin-top: 12px; background: linear-gradient(135deg, var(--navy) 0%, var(--navy2) 100%); color: #fff; border-radius: 28px; padding: 6px; box-shadow: 0 10px 28px rgba(11, 27, 51, 0.22); }
 .hero-btn { display: block; width: 100%; text-align: left; border-radius: 22px; padding: 16px 16px 14px; }
 .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; }
 .hero-hint {
   display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600;
-  background: rgba(255, 255, 255, 0.6); border-radius: 999px; padding: 4px 10px 4px 12px;
+  background: rgba(255, 255, 255, 0.14); border-radius: 999px; padding: 4px 10px 4px 12px;
 }
 .hero-hint svg { transition: transform 0.2s; }
 .hero-btn[aria-expanded='true'] .hero-hint svg { transform: rotate(180deg); }
@@ -106,10 +111,10 @@ button { border: 0; cursor: pointer; background: none; padding: 0; }
 }
 .hero-more { padding: 0 16px 12px; }
 .rows { font-size: 15px; }
-.rows > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid rgba(43, 15, 24, 0.14); }
+.rows > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid rgba(255, 255, 255, 0.16); }
 .rows b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pill {
-  margin-top: 12px; background: rgba(255, 255, 255, 0.6); border-radius: 16px; padding: 12px 14px;
+  margin-top: 12px; background: rgba(255, 255, 255, 0.1); border-radius: 16px; padding: 12px 14px;
   font-size: 15px; display: flex; justify-content: space-between; gap: 10px;
 }
 
@@ -127,7 +132,7 @@ button { border: 0; cursor: pointer; background: none; padding: 0; }
 .section-head h2 { font-size: 20px; font-weight: 700; }
 .list { display: flex; flex-direction: column; gap: 10px; }
 .card {
-  background: var(--card); border-radius: var(--radius); padding: 14px 16px;
+  background: var(--tile); border-radius: var(--radius); padding: 14px 16px;
   display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 2px 10px;
 }
 .card.next { box-shadow: inset 0 0 0 2px var(--accent); }
@@ -139,7 +144,7 @@ button { border: 0; cursor: pointer; background: none; padding: 0; }
 .card.cancelled b, .card.cancelled .price { text-decoration: line-through; color: var(--dim); }
 .status { margin-top: 6px; font-size: 14px; font-weight: 600; }
 .status-wait { color: var(--warn); }
-.status-ok { color: var(--accent); }
+.status-ok { color: var(--navy2); }
 .status-done { color: var(--good); }
 .status-no { color: var(--dim); }
 .chip-debt {
@@ -149,7 +154,7 @@ button { border: 0; cursor: pointer; background: none; padding: 0; }
 /* Кнопки записи — сеткой по две в ряд, чтобы на узком iPhone не сжимались и не наезжали. */
 .card .btn-row { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); }
 .card .btn-row > .btn { padding: 0 10px; }
-.empty { background: var(--card); border-radius: var(--radius); padding: 20px; text-align: center; color: var(--dim); }
+.empty { background: var(--tile); border-radius: var(--radius); padding: 20px; text-align: center; color: var(--dim); }
 
 /* ---------- Окно снизу ---------- */
 
@@ -159,9 +164,9 @@ dialog.sheet {
   background: var(--card); color: var(--ink); overflow-y: auto;
   animation: sheet-up 0.22s ease-out;
 }
-dialog.sheet::backdrop { background: rgba(43, 15, 24, 0.45); }
+dialog.sheet::backdrop { background: rgba(11, 27, 51, 0.45); }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0.4; } }
-.sheet-grip { width: 40px; height: 5px; border-radius: 3px; background: #e6d3d1; margin: 0 auto 16px; }
+.sheet-grip { width: 40px; height: 5px; border-radius: 3px; background: #d3dae5; margin: 0 auto 16px; }
 .sheet h2 { font-family: var(--display); font-size: 20px; font-weight: 700; line-height: 1.25; }
 .sheet-sub { font-size: 14px; color: var(--dim); margin-top: 4px; }
 .sheet-body { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
@@ -187,7 +192,7 @@ dialog.sheet::backdrop { background: rgba(43, 15, 24, 0.45); }
   position: fixed; left: 16px; right: 16px; bottom: calc(var(--tabs-h) + var(--safe-b) + 18px); z-index: 20;
   max-width: 488px; margin: 0 auto; background: var(--ink); color: #fff; border-radius: 16px;
   padding: 8px 8px 8px 16px; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  box-shadow: 0 8px 24px rgba(43, 15, 24, 0.25);
+  box-shadow: 0 8px 24px rgba(11, 27, 51, 0.25);
 }
 .toast button { flex-shrink: 0; min-height: 40px; padding: 0 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.14); color: #fff; font-weight: 600; }
 
@@ -196,12 +201,12 @@ dialog.sheet::backdrop { background: rgba(43, 15, 24, 0.45); }
 .cal { margin-top: 14px; background: var(--card); border-radius: 28px; padding: 16px 10px 14px; }
 .cal-week, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
 .cal-week { font-size: 13px; font-weight: 600; color: var(--dim); margin-bottom: 6px; }
-.cal-week .weekend { color: #a4405a; }
+.cal-week .weekend { color: #8a3a4a; }
 .cal-day {
   position: relative; height: 46px; border-radius: 14px; font-weight: 600; font-variant-numeric: tabular-nums;
   color: var(--ink); transition: background 0.15s;
 }
-.cal-day.past { color: #8f747b; }
+.cal-day.past { color: #8a93a3; }
 .cal-day.on { background: var(--accent); color: #fff; }
 .cal-day.on-past { background: var(--ink); color: #fff; }
 .cal-day.today { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
@@ -234,7 +239,7 @@ dialog.sheet::backdrop { background: rgba(43, 15, 24, 0.45); }
   display: inline-block; font-size: 13px; font-weight: 600; padding: 5px 11px; border-radius: 999px;
   background: var(--soft); color: var(--ink); white-space: nowrap;
 }
-.pchip-next { background: #e6e9ff; color: var(--accent); }
+.pchip-next { background: #e3e9f2; color: var(--navy2); }
 .pchip-none { background: var(--warn-bg); color: var(--warn); }
 .pchip-done { background: #e3f3ea; color: var(--good); }
 button.pchip { min-height: 32px; }
@@ -248,14 +253,14 @@ button.pchip { min-height: 32px; }
 .jaw-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -4px; }
 .jaw-chips .pchip { min-height: 36px; }
 /* Схема зубов «рот» */
-.mouth { background: linear-gradient(180deg, #ffe1dc, var(--gum)); border-radius: 30px; padding: 4px 0; margin: 12px 0 10px; }
+.mouth { background: linear-gradient(180deg, #f3f6fa, var(--gum)); border-radius: 30px; padding: 4px 0; margin: 12px 0 10px; }
 .mouth-svg { display: block; max-width: 400px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
-.mouth-cap { font-size: 12px; font-weight: 600; fill: #9a7a80; text-anchor: middle; }
-.mouth-side { font-size: 11px; fill: #b48c92; }
+.mouth-cap { font-size: 12px; font-weight: 600; fill: #8a93a3; text-anchor: middle; }
+.mouth-side { font-size: 11px; fill: #a3acbb; }
 .tooth { cursor: pointer; outline: none; }
-.tooth-body { fill: #fffdfb; stroke: #d9b8b3; stroke-width: 1.5; transition: fill 0.12s, stroke 0.12s; }
-.tooth-groove { stroke: #eedad6; stroke-width: 1.5; }
-.tooth-num { font-size: 10.5px; font-weight: 600; fill: #9a7a80; text-anchor: middle; }
+.tooth-body { fill: #ffffff; stroke: #b9c4d4; stroke-width: 1.5; transition: fill 0.12s, stroke 0.12s; }
+.tooth-groove { stroke: #e3e8f0; stroke-width: 1.5; }
+.tooth-num { font-size: 10.5px; font-weight: 600; fill: #8a93a3; text-anchor: middle; }
 .tooth.sel .tooth-body { fill: var(--accent); stroke: var(--accent); }
 .tooth.sel .tooth-groove { stroke: rgba(255, 255, 255, 0.5); }
 .tooth.sel .tooth-num { fill: var(--accent); font-weight: 800; }
@@ -283,7 +288,7 @@ button.pchip { min-height: 32px; }
 .tray {
   position: fixed; left: 12px; right: 12px; bottom: calc(var(--tabs-h) + var(--safe-b) + 12px); z-index: 15;
   max-width: 496px; margin: 0 auto; background: var(--ink); color: #fff; border-radius: 22px;
-  padding: 10px 10px 10px 16px; display: flex; align-items: center; gap: 8px; box-shadow: 0 10px 30px rgba(43, 15, 24, 0.35);
+  padding: 10px 10px 10px 16px; display: flex; align-items: center; gap: 8px; box-shadow: 0 10px 30px rgba(11, 27, 51, 0.35);
 }
 /* Пока внизу панель выбранных зубов, плашка «Отменить» поднимается над ней. */
 body:has(.tray) .toast { bottom: calc(var(--tabs-h) + var(--safe-b) + 92px); }
@@ -294,9 +299,9 @@ body:has(.tray) .toast { bottom: calc(var(--tabs-h) + var(--safe-b) + 92px); }
 
 .svc-pick { max-height: 34vh; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
 .svc-opt { display: flex; justify-content: space-between; gap: 10px; width: 100%; text-align: left; padding: 11px 10px; border-radius: 12px; font-size: 15px; border-bottom: 1px solid var(--line2); }
-.svc-opt.on { background: #eef0ff; color: var(--accent); font-weight: 600; border-bottom-color: transparent; }
+.svc-opt.on { background: var(--tile); color: var(--navy); font-weight: 600; border-bottom-color: transparent; }
 .svc-current { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; color: var(--ink); font-size: 16px; font-weight: 500; }
-.link-btn { color: var(--accent); font-weight: 600; min-height: 32px; flex-shrink: 0; }
+.link-btn { color: var(--navy2); font-weight: 600; min-height: 32px; flex-shrink: 0; }
 .stepper { display: flex; align-items: center; justify-content: space-between; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 0 4px; color: var(--ink); }
 .stepper button { width: 40px; height: 40px; border-radius: 10px; background: var(--card); font-size: 20px; font-weight: 700; }
 .stepper button:disabled { opacity: 0.35; }
@@ -305,7 +310,7 @@ body:has(.tray) .toast { bottom: calc(var(--tabs-h) + var(--safe-b) + 92px); }
 .calc-row b { font-family: var(--display); font-size: 18px; }
 
 .plan-delete { margin-top: 24px; color: var(--warn); }
-.plan-link { display: block; margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--accent); text-align: left; }
+.plan-link { display: block; margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--navy2); text-align: left; }
 input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--warn); }
 
 /* ---------- Пациенты ---------- */
@@ -320,10 +325,10 @@ input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--warn); }
 .pt-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
 .pt-acts .btn { padding: 0 6px; justify-content: center; text-decoration: none; }
 .pt-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
-.pt-stats > div { background: var(--card); border-radius: 16px; padding: 10px 12px; min-width: 0; }
+.pt-stats > div { background: var(--tile); border-radius: 16px; padding: 10px 12px; min-width: 0; }
 .pt-stats span { display: block; font-size: 12px; color: var(--dim); }
 .pt-stats b { display: block; font-size: 16px; margin-top: 2px; white-space: nowrap; }
-.pt-plan { background: linear-gradient(180deg, #ffe1dc, var(--gum)); border-radius: 22px; padding: 14px 16px; margin-bottom: 10px; }
+.pt-plan { background: linear-gradient(180deg, #f3f6fa, var(--gum)); border-radius: 22px; padding: 14px 16px; margin-bottom: 10px; }
 .pt-plan-title { font-family: Unbounded, var(--font); font-size: 15px; }
 .pt-h { font-size: 18px; font-weight: 700; margin: 18px 4px 8px; }
 .hist { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 10px; width: 100%; padding: 11px 0; border-top: 1px solid var(--line2); text-align: left; font-size: 15px; align-items: start; }
@@ -334,16 +339,16 @@ input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--warn); }
 .hist-r { text-align: right; font-weight: 600; white-space: nowrap; }
 .hist.no { opacity: 0.55; }
 /* Аллергия и примечание */
-.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--soft); border-radius: 12px; padding: 4px; }
-.seg-btn { min-height: 40px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--ink); }
-.seg-btn.on { background: var(--card); box-shadow: 0 1px 4px rgba(43, 15, 24, 0.12); }
-.seg-btn.danger.on { background: #d62839; color: #fff; }
+.tri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--soft); border-radius: 12px; padding: 4px; }
+.tri-btn { min-height: 40px; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--ink); }
+.tri-btn.on { background: var(--card); box-shadow: 0 1px 4px rgba(11, 27, 51, 0.12); }
+.tri-btn.danger.on { background: #d62839; color: #fff; }
 .allergy-star { color: #d62839; font-size: 1.05em; margin-left: 4px; line-height: 1; }
 .allergy-alert { display: flex; gap: 10px; align-items: flex-start; background: #ffe3e5; color: #9a1020; border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; font-size: 15px; box-shadow: inset 0 0 0 1.5px #f4a3ab; }
 .allergy-alert b { display: block; font-size: 16px; }
 .allergy-alert .allergy-star { font-size: 22px; margin: 0; }
 .pt-note { display: block; width: 100%; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; color: var(--ink); }
-.pt-note.empty { color: var(--dim); }
+.pt-note-empty { color: var(--dim); }
 
 /* ---------- Итоги ---------- */
 
@@ -358,9 +363,9 @@ input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--warn); }
 .bars-30 .bar i { border-radius: 3px; }
 .bar i.now { background: var(--accent); }
 .bar i.neg { background: #fff; box-shadow: inset 0 0 0 2px var(--ink); }
-.bar i.bar-zero { height: 3px; border-radius: 3px; background: rgba(43, 15, 24, 0.18); }
+.bar i.bar-zero { height: 3px; border-radius: 3px; background: rgba(11, 27, 51, 0.18); }
 .bar-val { font-size: 11px; font-weight: 700; white-space: nowrap; }
-.bar-labels { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 6px; text-align: center; font-size: 12px; color: #5e3a45; }
+.bar-labels { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 6px; text-align: center; font-size: 12px; color: #5a6679; }
 .bar-labels.bars-30 { gap: 2px; font-size: 11px; }
 .bar-labels .now { font-weight: 700; color: var(--ink); }
 
@@ -377,3 +382,17 @@ input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--warn); }
 
 .placeholder { padding: 40px 20px; text-align: center; color: var(--dim); }
 .placeholder h1 { font-family: var(--display); font-size: 22px; color: var(--ink); margin-bottom: 8px; }
+
+/* Внутри серой плашки простые кнопки — белые, чтобы не сливались. */
+.card .btn:not(.btn-primary):not(.btn-wa):not(.btn-danger) { background: var(--card); }
+.btn-danger { background: #c62635; color: #fff; }
+.card-links { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.card-delete { margin-top: 6px; min-height: 32px; font-size: 14px; font-weight: 600; color: var(--dim); }
+.hero .hero-top, .hero .rows { color: #fff; }
+/* График в синем блоке «Итогов»: светлые столбики, сегодняшний — голубой, минус — пустой с обводкой. */
+.hero .bar i { background: rgba(255, 255, 255, 0.82); }
+.hero .bar i.now { background: #8fb3e8; }
+.hero .bar i.neg { background: transparent; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85); }
+.hero .bar i.bar-zero { background: rgba(255, 255, 255, 0.25); }
+.hero .bar-labels, .hero .hint, .hero p { color: rgba(255, 255, 255, 0.72) !important; }
+.hero .bar-labels .now { color: #fff; }

@@ -81,7 +81,7 @@ export function ShiftsScreen() {
           <div><span>Ассистент, {count} × {rub(s.assistantPerShift)}</span><b>{rub(count * s.assistantPerShift)}</b></div>
           <div><span>Аренда за месяц</span><b>{rub(s.rentMonthly)}</b></div>
         </div>
-        <p class="hint" style={{ marginTop: 10, color: '#5e3a45' }}>
+        <p class="hint" style={{ marginTop: 10, color: '#5a6679' }}>
           {count < s.rentShifts
             ? 'Смен меньше ' + s.rentShifts + ': часть аренды за месяц не покроется сменами, это будет видно в «Итогах».'
             : 'Аренда за смену ' + rub(perShiftRent) + '. Она не меняется, если убрать или добавить смену.'}

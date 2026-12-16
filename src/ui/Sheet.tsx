@@ -13,12 +13,14 @@ interface Props {
   confirmDisabled?: boolean;
   /** Поставить курсор в первое поле. По умолчанию нет: на iPhone иначе сразу выезжает клавиатура и закрывает окно. */
   focusFirstField?: boolean;
+  /** Кнопка подтверждения красная — для удаления. */
+  danger?: boolean;
   children?: ComponentChildren;
 }
 
 let seq = 0;
 
-export function Sheet({ title, subtitle, onClose, confirmLabel, onConfirm, confirmDisabled, focusFirstField, children }: Props) {
+export function Sheet({ title, subtitle, onClose, confirmLabel, onConfirm, confirmDisabled, focusFirstField, danger, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useRef('sheet-title-' + ++seq).current;
@@ -63,7 +65,7 @@ export function Sheet({ title, subtitle, onClose, confirmLabel, onConfirm, confi
             {onConfirm ? 'Отмена' : 'Закрыть'}
           </button>
           {onConfirm && (
-            <button type="submit" class="btn btn-primary" disabled={confirmDisabled}>
+            <button type="submit" class={danger ? 'btn btn-danger' : 'btn btn-primary'} disabled={confirmDisabled}>
               {confirmLabel ?? 'Готово'}
             </button>
           )}

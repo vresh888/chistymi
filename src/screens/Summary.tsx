@@ -79,7 +79,7 @@ export function SummaryScreen() {
             </span>
           ))}
         </div>
-        {p.days.some((x) => x.net < 0) && <p class="hint" style={{ marginTop: 8, color: '#5e3a45' }}>Белые столбики с обводкой — дни в минус.</p>}
+        {p.days.some((x) => x.net < 0) && <p class="hint" style={{ marginTop: 8, color: '#5a6679' }}>Пустые столбики с обводкой — дни в минус.</p>}
       </section>
 
       <section class="panel">
