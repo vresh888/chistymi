@@ -2,6 +2,7 @@
 
 import { signal } from '@preact/signals';
 import type { AppData } from '../calc/types';
+import { defaultServices } from './priceList';
 import { loadData, loadMeta, requestPersistence, saveData, type Meta } from '../storage/db';
 
 export const data = signal<AppData | null>(null);
@@ -53,7 +54,10 @@ export async function init(): Promise<void> {
   void requestPersistence();
   try {
     meta.value = await loadMeta();
-    data.value = await loadData();
+    const d = await loadData();
+    // Телефон, где приложение открыли до появления услуг с сайта: ещё ни услуг, ни записей — подставляем.
+    if (d.services.length === 0 && d.appointments.length === 0) d.services = defaultServices();
+    data.value = d;
   } catch (e) {
     loadError.value = e instanceof Error ? e.message : String(e);
   }

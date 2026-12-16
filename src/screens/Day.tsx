@@ -151,14 +151,14 @@ export function DayScreen() {
         <div class="notice">
           <span>Чтобы записывать пациентов, сначала добавьте услуги: цену, материалы и время.</span>
           <button type="button" class="btn btn-primary" onClick={() => (tab.value = 'services')}>Перейти к услугам</button>
-          {import.meta.env.DEV && (
+        </div>
+      ) : (
+        <div class="list">
+          {import.meta.env.DEV && d.appointments.length === 0 && (
             <button type="button" class="btn btn-ghost" onClick={() => replaceAll(demoData(today))}>
               Заполнить примером (только для разработки)
             </button>
           )}
-        </div>
-      ) : (
-        <div class="list">
           {list.length === 0 && <p class="empty">На этот день записей нет.</p>}
           {list.map((a) => (
             <AppointmentCard

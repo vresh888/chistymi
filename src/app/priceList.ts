@@ -1,12 +1,12 @@
-// Прайс с сайта dr-kilikyan.ru (16.12.2026). Цены — с сайта.
-// Материалов на сайте нет: стоят 0, врач вписывает сам. Минуты — примерная оценка, врач правит.
+// Начальный список услуг — прайс с сайта врача dr-kilikyan.ru (16.12.2026).
+// Цены — с сайта. Материалов на сайте нет: стоят 0, врач вписывает сам. Минуты — примерная оценка.
+// Врач правит цены и время в разделе «Услуги».
 
-import type { AppData } from '../calc/types';
-import { newId } from './actions';
+import type { Service } from '../calc/types';
 
 type Item = [name: string, price: number, minutes: number];
 
-export const PRICE_LIST: Item[] = [
+const PRICE_LIST: Item[] = [
   // Терапия
   ['Консультация, осмотр и план лечения', 1000, 30],
   ['КЛКТ (3D-снимок челюсти)', 5000, 15],
@@ -54,23 +54,6 @@ export const PRICE_LIST: Item[] = [
   ['Удаление зуба мудрости, сложное', 15000, 90],
 ];
 
-const key = (s: string) => s.trim().toLowerCase();
-
-/** Сколько услуг из прайса ещё нет в приложении (сравнение по названию). */
-export function missingFromPriceList(data: AppData): number {
-  const have = new Set(data.services.map((s) => key(s.name)));
-  return PRICE_LIST.filter(([name]) => !have.has(key(name))).length;
-}
-
-/** Добавляет услуги из прайса, которых ещё нет. Уже внесённые (и исправленные врачом) не трогает. */
-export function importPriceList(data: AppData): { data: AppData; added: number } {
-  const d = structuredClone(data);
-  const have = new Set(d.services.map((s) => key(s.name)));
-  let added = 0;
-  for (const [name, price, minutes] of PRICE_LIST) {
-    if (have.has(key(name))) continue;
-    d.services.push({ id: newId(), name, price, cost: 0, minutes });
-    added++;
-  }
-  return { data: d, added };
+export function defaultServices(): Service[] {
+  return PRICE_LIST.map(([name, price, minutes], i) => ({ id: 'site-' + (i + 1), name, price, cost: 0, minutes }));
 }

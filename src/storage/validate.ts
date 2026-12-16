@@ -1,13 +1,14 @@
 // Проверка данных: при загрузке из памяти телефона и при восстановлении из файла.
 // Цель — не пустить в приложение битые данные, которые сломают расчёты.
 
+import { defaultServices } from '../app/priceList';
 import type { AppData, Appointment, AppointmentStatus, MonthlyExpense, Payment, Service, Settings } from '../calc/types';
 
-/** Начальные данные для нового телефона: условия врача, без услуг и пациентов. */
+/** Начальные данные для нового телефона: условия врача и услуги с его сайта, без пациентов. */
 export function emptyData(): AppData {
   return {
     settings: { rentMonthly: 90000, rentShifts: 12, assistantPerShift: 6000, otherMonthly: [] },
-    services: [],
+    services: defaultServices(),
     appointments: [],
     shifts: [],
   };

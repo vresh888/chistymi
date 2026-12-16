@@ -4,7 +4,6 @@ import { useState } from 'preact/hooks';
 import { rub } from '../calc/calc';
 import type { Service } from '../calc/types';
 import { addService, deleteService, openWithService, updateService, type ServiceInput } from '../app/actions';
-import { importPriceList, missingFromPriceList } from '../app/priceList';
 import { commit, data } from '../app/store';
 import { IconPlus, IconRight } from '../ui/icons';
 import { MoneyInput } from '../ui/MoneyInput';
@@ -13,7 +12,6 @@ import { Sheet } from '../ui/Sheet';
 export function ServicesScreen() {
   const d = data.value!;
   const [editing, setEditing] = useState<Service | 'new' | null>(null);
-  const missing = missingFromPriceList(d);
   const noCost = d.services.filter((s) => s.cost === 0).length;
 
   return (
@@ -33,27 +31,6 @@ export function ServicesScreen() {
         <div class="empty">
           Услуг пока нет. Добавьте работы, которые вы делаете: название, цену, материалы и сколько минут занимает.
         </div>
-      )}
-
-      {missing > 0 && (
-        <section class="notice" style={{ marginBottom: 14 }}>
-          <h2 style={{ fontSize: 17 }}>Прайс с сайта dr-kilikyan.ru</h2>
-          <p class="hint">
-            {d.services.length === 0 ? 'Можно сразу добавить услуги' : 'Можно добавить недостающие услуги'} с ценами сайта ({missing} шт.). Материалов на сайте нет — их нужно будет вписать; минуты указаны примерно.
-          </p>
-          <div class="btn-row">
-            <button
-              type="button"
-              class="btn btn-primary"
-              onClick={() => {
-                const r = importPriceList(d);
-                commit(r.data, 'Добавлено услуг из прайса: ' + r.added);
-              }}
-            >
-              Добавить из прайса
-            </button>
-          </div>
-        </section>
       )}
 
       {noCost > 0 && (
