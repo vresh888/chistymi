@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { day, debt, shiftCost } from '../calc/calc';
 import type { AppData } from '../calc/types';
-import { emptyData } from '../storage/validate';
+import { emptyData, validateData } from '../storage/validate';
 import {
   acceptVisit,
   addAppointment,
@@ -78,10 +78,15 @@ describe('подтверждение, приём, перенос, отмена',
   });
 
   it('материалы и лаборатория за месяц: внести, поменять, убрать', () => {
-    let d = setMonthMaterials(base(), '2026-12', 41250.4);
-    expect(d.monthMaterials).toEqual({ '2026-12': 41250 });
+    let d = setMonthMaterials(base(), '2026-12', { materials: 31250.4, lab: 10000 });
+    expect(d.monthMaterials).toEqual({ '2026-12': { materials: 31250, lab: 10000 } });
     d = setMonthMaterials(d, '2026-12', null);
     expect(d.monthMaterials).toEqual({});
+  });
+
+  it('старая копия с одной суммой за месяц читается как материалы, лаборатория 0', () => {
+    const old = { ...base(), monthMaterials: { '2026-11': 40000 } };
+    expect(validateData(JSON.parse(JSON.stringify(old))).monthMaterials).toEqual({ '2026-11': { materials: 40000, lab: 0 } });
   });
 
   it('принял с недоплатой: остаток становится долгом', () => {

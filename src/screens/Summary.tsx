@@ -122,14 +122,23 @@ export function SummaryScreen() {
           <div><span>Ассистент, {shiftsWord(mr.shifts)}{mr.shiftsPlanned > mr.shifts ? ' из ' + mr.shiftsPlanned : ''}</span><b>{rub(-mr.assistant)}</b></div>
           <div><span>Аренда</span><b>{rub(-mr.rent)}</b></div>
           {mr.other > 0 && <div><span>Прочие расходы</span><b>{rub(-mr.other)}</b></div>}
-          <div>
-            <span>Материалы и лаборатория</span>
-            {mr.materials === undefined ? (
+          {mr.costs === undefined ? (
+            <div>
+              <span>Материалы и лаборатория</span>
               <button type="button" class="link-btn" onClick={() => setMatOpen(true)}>+ Внести</button>
-            ) : (
-              <button type="button" class="link-btn num" onClick={() => setMatOpen(true)}>{rub(-mr.materials)}</button>
-            )}
-          </div>
+            </div>
+          ) : (
+            <>
+              <div>
+                <span>Материалы</span>
+                <button type="button" class="link-btn num" onClick={() => setMatOpen(true)}>{rub(-mr.costs.materials)}</button>
+              </div>
+              <div>
+                <span>Лаборатория</span>
+                <button type="button" class="link-btn num" onClick={() => setMatOpen(true)}>{rub(-mr.costs.lab)}</button>
+              </div>
+            </>
+          )}
           <div class="month-total"><span>Чистыми за месяц</span><b>{rub(mr.net)}</b></div>
         </div>
         {mr.materials === undefined && (

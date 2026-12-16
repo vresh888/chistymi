@@ -230,7 +230,7 @@ describe('покрытие аренды месяца', () => {
     const shifts = decShifts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     const list = shifts.map((d) => appt(d, 'crown', 'done')); // по 25 000
     const dd = data(list, shifts);
-    dd.monthMaterials = { '2026-12': 85000 };
+    dd.monthMaterials = { '2026-12': { materials: 60000, lab: 25000 } };
     const m = monthCoverage(dd, '2026-12-31');
     expect(m.fixedMonthly).toBe(90000);
     expect(m.shiftsDone).toBe(10);
@@ -277,8 +277,10 @@ describe('итог месяца с материалами и лаборатор�
     let m = monthResult(dd, '2026-12');
     expect(m.materials).toBeUndefined();
     expect(m).toMatchObject({ received: 30000, shifts: 2, assistant: 12000, rent: 90000, other: 13000, net: 30000 - 12000 - 90000 - 13000 });
-    dd.monthMaterials = { '2026-12': 5000 };
+    dd.monthMaterials = { '2026-12': { materials: 3000, lab: 2000 } };
     m = monthResult(dd, '2026-12');
+    // Видны раздельно, вычитаются вместе.
+    expect(m.costs).toEqual({ materials: 3000, lab: 2000 });
     expect(m.materials).toBe(5000);
     expect(m.net).toBe(30000 - 12000 - 90000 - 13000 - 5000);
     expect(monthResult(dd, '2027-01').received).toBe(1000);

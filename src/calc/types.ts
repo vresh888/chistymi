@@ -103,8 +103,13 @@ export interface AppData {
   plans: Plan[];
   /** Сведения карточки пациента по её адресу ('p:телефон' или 'n:имя'), см. src/app/patients.ts. */
   patientInfo: Record<string, PatientInfo>;
-  /** Материалы и лаборатория за месяц одной суммой: 'ГГГГ-ММ' → рубли. Вносится в конце месяца. */
-  monthMaterials: Record<string, number>;
+  /** Материалы и лаборатория за месяц: 'ГГГГ-ММ' → две суммы. Вносится в конце месяца, в расчёте вычитаются вместе. */
+  monthMaterials: Record<string, MonthCosts>;
+}
+
+export interface MonthCosts {
+  materials: number;
+  lab: number;
 }
 
 export interface PatientInfo {

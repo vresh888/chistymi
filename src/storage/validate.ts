@@ -2,7 +2,7 @@
 // Цель — не пустить в приложение битые данные, которые сломают расчёты.
 
 import { defaultServices } from '../app/priceList';
-import type { AppData, Appointment, AppointmentStatus, MonthlyExpense, PatientInfo, Payment, Plan, PlanItem, PlanStep, Service, Settings } from '../calc/types';
+import type { AppData, Appointment, AppointmentStatus, MonthCosts, MonthlyExpense, PatientInfo, Payment, Plan, PlanItem, PlanStep, Service, Settings } from '../calc/types';
 
 /** Налог в месяц — прочий расход врача (решил владелец 16.12.2026). */
 export const TAX_EXPENSE: MonthlyExpense = { id: 'tax', name: 'Налог', amount: 13000 };
@@ -190,13 +190,16 @@ export function validateData(x: unknown): AppData {
   };
 }
 
-function monthMap(x: unknown): Record<string, number> {
+function monthMap(x: unknown): Record<string, MonthCosts> {
   const w = 'материалы за месяц';
   if (!isObj(x)) fail(w);
-  const out: Record<string, number> = {};
+  const out: Record<string, MonthCosts> = {};
   for (const [k, v] of Object.entries(x)) {
-    if (!/^\d{4}-\d{2}$/.test(k) || typeof v !== 'number' || !Number.isFinite(v) || v < 0) fail(w);
-    out[k] = v;
+    if (!/^\d{4}-\d{2}$/.test(k)) fail(w);
+    // Первая версия хранила одно число — это материалы, лаборатория 0.
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) out[k] = { materials: v, lab: 0 };
+    else if (isObj(v)) out[k] = { materials: num(v, 'materials', w), lab: num(v, 'lab', w) };
+    else fail(w);
   }
   return out;
 }

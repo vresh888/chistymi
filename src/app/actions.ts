@@ -2,7 +2,7 @@
 // так работает кнопка «Отменить» — достаточно вернуть прежнюю копию.
 
 import { debt } from '../calc/calc';
-import type { AppData, Appointment, IsoDate } from '../calc/types';
+import type { AppData, Appointment, IsoDate, MonthCosts } from '../calc/types';
 
 export const newId = (): string =>
   globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -307,11 +307,12 @@ export function whatsappUrl(phone: string | undefined, text: string): string | n
   return p ? 'https://wa.me/' + p + '?text=' + encodeURIComponent(text) : null;
 }
 
-/** Внести материалы и лабораторию за месяц 'ГГГГ-ММ' одной суммой; null — убрать. */
-export function setMonthMaterials(data: AppData, month: string, amount: number | null): AppData {
+/** Внести материалы и лабораторию за месяц 'ГГГГ-ММ' (две суммы); null — убрать. */
+export function setMonthMaterials(data: AppData, month: string, costs: MonthCosts | null): AppData {
   const d = clone(data);
   d.monthMaterials = { ...(d.monthMaterials ?? {}) };
-  if (amount === null) delete d.monthMaterials[month];
-  else d.monthMaterials[month] = Math.max(0, Math.round(amount));
+  const r = (n: number) => Math.max(0, Math.round(n || 0));
+  if (costs === null) delete d.monthMaterials[month];
+  else d.monthMaterials[month] = { materials: r(costs.materials), lab: r(costs.lab) };
   return d;
 }

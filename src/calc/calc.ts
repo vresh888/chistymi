@@ -1,7 +1,7 @@
 // Все расчёты приложения. Без экранов и хранения: только данные на входе и числа на выходе.
 // Правила — в CLAUDE.md, раздел «Правила расчёта».
 
-import type { AppData, Appointment, IsoDate, Service, Settings } from './types';
+import type { AppData, Appointment, IsoDate, MonthCosts, Settings } from './types';
 
 const sum = <T>(items: readonly T[], f: (x: T) => number): number =>
   items.reduce((acc, x) => acc + f(x), 0);
@@ -56,8 +56,11 @@ export function received(data: AppData, date: IsoDate): number {
   return sum(data.appointments, (a) => sum(a.payments.filter((p) => p.date === date), (p) => p.amount));
 }
 
-/** Материалы и лаборатория месяца 'ГГГГ-ММ' одной суммой; undefined — врач ещё не внёс. */
-export const monthMaterials = (data: AppData, month: string): number | undefined => data.monthMaterials?.[month];
+/** Материалы и лаборатория месяца 'ГГГГ-ММ' вместе; undefined — врач ещё не внёс. */
+export function monthMaterials(data: AppData, month: string): number | undefined {
+  const c = data.monthMaterials?.[month];
+  return c ? c.materials + c.lab : undefined;
+}
 
 // ---------- День ----------
 
@@ -176,8 +179,10 @@ export interface MonthResult {
   /** Аренда и прочие расходы месяца целиком. */
   rent: number;
   other: number;
-  /** Материалы и лаборатория; undefined — ещё не внесены. */
+  /** Материалы и лаборатория вместе; undefined — ещё не внесены. */
   materials: number | undefined;
+  /** Отдельно — для показа; в расчёте вычитаются вместе. */
+  costs: MonthCosts | undefined;
   /** Чистыми за месяц. Пока материалы не внесены — без них. */
   net: number;
 }
@@ -200,6 +205,7 @@ export function monthResult(data: AppData, month: string, today?: IsoDate): Mont
     rent: s.rentMonthly,
     other,
     materials: mat,
+    costs: data.monthMaterials?.[month],
     net: rec - assistant - s.rentMonthly - other - (mat ?? 0),
   };
 }
