@@ -35,19 +35,32 @@ export interface Appointment {
   planStepId?: string;
 }
 
-export interface PlanStep {
+/** Строка этапа: одна услуга на одном или нескольких зубах. */
+export interface PlanItem {
   id: string;
   serviceId: string;
   /** Зубы по международной схеме через запятую ('26', '31, 32') или 'весь рот' / 'верхняя челюсть' / 'нижняя челюсть'. */
   teeth: string;
-  /** Цена для этого пациента: копируется из услуги, врач может поменять. */
+  /** Цена за единицу для этого пациента: копируется из услуги, врач может поменять. */
   price: number;
+  /** Количество: по умолчанию число зубов. */
+  qty: number;
+}
+
+/** Этап плана = один визит в календаре. */
+export interface PlanStep {
+  id: string;
+  items: PlanItem[];
 }
 
 /** План лечения. Сделан этап или записан — видно по записи в календаре с его planStepId. */
 export interface Plan {
   id: string;
+  /** Короткое имя для календаря: «Орлова М.». */
   patient: string;
+  lastName: string;
+  firstName: string;
+  middleName?: string;
   phone?: string;
   created: IsoDate;
   steps: PlanStep[];
@@ -77,6 +90,8 @@ export interface Settings {
   assistantPerShift: number;
   /** Прочие месячные расходы, делятся на смены так же, как аренда. */
   otherMonthly: MonthlyExpense[];
+  /** Текст согласия в PDF плана лечения; пусто — текст по умолчанию. */
+  planConsent?: string;
 }
 
 export interface AppData {

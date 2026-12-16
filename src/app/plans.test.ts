@@ -3,45 +3,59 @@ import type { AppData } from '../calc/types';
 import { validateData, emptyData } from '../storage/validate';
 import { acceptVisit, cancelVisit, moveVisit, reopenVisit } from './actions';
 import {
+  addItem,
   addPlan,
   addStep,
   bookStep,
+  deleteItem,
   deletePlan,
   deleteStep,
+  editItem,
   editPlan,
   moveStep,
   parseTeeth,
   planOfAppointment,
   planSummary,
   plansForecast,
+  shortName,
   sortedPlans,
   stepState,
+  stepTotal,
+  teethCount,
 } from './plans';
+import { markOf, planMarks, teethNumbers } from './teeth';
 
 // Вымышленные данные.
 function base(): AppData {
   const d = emptyData();
   d.services = [
-    { id: 'canal', name: 'Лечение канала', price: 5000, cost: 500, minutes: 60 },
+    { id: 'caries', name: 'Лечение кариеса, пломба', price: 7000, cost: 800, minutes: 60 },
+    { id: 'canal', name: 'Лечение одного канала', price: 5000, cost: 500, minutes: 60 },
     { id: 'emax', name: 'Коронка E-MAX', price: 33000, cost: 9000, minutes: 60 },
-    { id: 'clean', name: 'Профгигиена', price: 7000, cost: 300, minutes: 60 },
+    { id: 'clean', name: 'Профессиональная гигиена', price: 7000, cost: 300, minutes: 60 },
+    { id: 'out', name: 'Удаление зуба, простое', price: 5000, cost: 200, minutes: 30 },
   ];
   return d;
 }
 
+const PATIENT = { lastName: ' Орлова ', firstName: 'марина', phone: '+7 900 000-00-01' };
+
+/** Этап 1: кариес 16, 26 + каналы 46 ×3 = 29 000; этап 2: гигиена = 7 000; этап 3: удаление 38 = 5 000. */
 function withPlan() {
-  let { data, id } = addPlan(base(), { patient: ' Дина С. ', phone: '+7 900 000-00-01' }, '2026-12-01');
-  data = addStep(data, id, { serviceId: 'canal', teeth: '26', price: 5000 });
-  data = addStep(data, id, { serviceId: 'emax', teeth: '26', price: 33000 });
-  data = addStep(data, id, { serviceId: 'clean', teeth: 'весь рот', price: 7000 });
-  const plan = data.plans[0]!;
-  return { data, planId: id, steps: plan.steps.map((s) => s.id) as [string, string, string] };
+  let { data, id, stepId } = addPlan(base(), PATIENT, '2026-12-01');
+  data = addItem(data, id, stepId, { serviceId: 'caries', teeth: '26, 16', price: 7000, qty: 2 }).data;
+  data = addItem(data, id, stepId, { serviceId: 'canal', teeth: '46', price: 5000, qty: 3 }).data;
+  const s2 = addStep(data, id);
+  data = addItem(s2.data, id, s2.id, { serviceId: 'clean', teeth: 'весь рот', price: 7000, qty: 1 }).data;
+  const s3 = addStep(data, id);
+  data = addItem(s3.data, id, s3.id, { serviceId: 'out', teeth: '38', price: 5000, qty: 1 }).data;
+  return { data, planId: id, steps: [stepId, s2.id, s3.id] as [string, string, string] };
 }
 
 describe('зубы', () => {
-  it('номера по международной схеме и молочные', () => {
+  it('номера по международной схеме и молочные, по порядку', () => {
     expect(parseTeeth('26')).toEqual({ ok: true, value: '26' });
-    expect(parseTeeth(' 31,32 41 ')).toEqual({ ok: true, value: '31, 32, 41' });
+    expect(parseTeeth(' 41,32 31 ')).toEqual({ ok: true, value: '31, 32, 41' });
     expect(parseTeeth('55')).toEqual({ ok: true, value: '55' });
     expect(parseTeeth('Весь рот')).toEqual({ ok: true, value: 'весь рот' });
   });
@@ -53,35 +67,97 @@ describe('зубы', () => {
     expect(parseTeeth('26, 99').ok).toBe(false);
   });
 
-  it('этап без зуба не добавляется', () => {
-    const { data, id } = addPlan(base(), { patient: 'Дина С.' }, '2026-12-01');
-    expect(() => addStep(data, id, { serviceId: 'canal', teeth: '', price: 5000 })).toThrow();
+  it('услуга без зуба не добавляется', () => {
+    const { data, id, stepId } = addPlan(base(), PATIENT, '2026-12-01');
+    expect(() => addItem(data, id, stepId, { serviceId: 'canal', teeth: '', price: 5000, qty: 1 })).toThrow();
+  });
+
+  it('количество по умолчанию — число зубов', () => {
+    expect(teethCount('16, 26, 27')).toBe(3);
+    expect(teethCount('верхняя челюсть')).toBe(1);
+    expect(teethNumbers('весь рот')).toEqual([]);
+  });
+
+  it('метки по названию услуги', () => {
+    expect(markOf('Лечение кариеса, пломба')).toBe('fill');
+    expect(markOf('Лечение одного канала')).toBe('canal');
+    expect(markOf('Коронка из циркония')).toBe('crown');
+    expect(markOf('Удаление зуба мудрости, сложное')).toBe('out');
+    expect(markOf('КЛКТ (3D-снимок челюсти)')).toBe('other');
+    const { data } = withPlan();
+    const m = planMarks(data, data.plans[0]!);
+    expect(m.get(16)).toEqual(['fill']);
+    expect(m.get(46)).toEqual(['canal']);
+    expect(m.get(38)).toEqual(['out']);
+    expect(m.has(11)).toBe(false);
+  });
+});
+
+describe('пациент', () => {
+  it('короткое имя для календаря', () => {
+    expect(shortName('Орлова', 'марина')).toBe('Орлова М.');
+    expect(shortName('Орлова', '')).toBe('Орлова');
+    expect(shortName('', '')).toBe('Без имени');
+    const { data } = withPlan();
+    expect(data.plans[0]).toMatchObject({ patient: 'Орлова М.', lastName: 'Орлова', firstName: 'марина' });
+  });
+
+  it('смена ФИО меняет имя и в будущих записях плана', () => {
+    const { data, planId, steps } = withPlan();
+    const r = bookStep(data, planId, steps[0], '2026-12-22', '10:00');
+    const d = editPlan(r.data, planId, { lastName: 'Петрова', firstName: 'Марина', middleName: 'Ивановна' });
+    expect(d.appointments[0]).toMatchObject({ patient: 'Петрова М.' });
+    expect(d.appointments[0]!.phone).toBeUndefined();
+    expect(d.plans[0]!.middleName).toBe('Ивановна');
   });
 });
 
 describe('план и календарь', () => {
   it('новый план: всё впереди, ждёт записи', () => {
     const { data } = withPlan();
+    expect(stepTotal(data.plans[0]!.steps[0]!)).toBe(29000);
     const s = planSummary(data, data.plans[0]!);
-    expect(s).toMatchObject({ total: 45000, paid: 0, remaining: 45000, done: 0, steps: 3, needsBooking: true, complete: false });
+    expect(s).toMatchObject({ total: 41000, paid: 0, remaining: 41000, done: 0, steps: 3, needsBooking: true, complete: false });
   });
 
-  it('запись этапа создаёт обычную запись с ценой этапа и пометкой', () => {
+  it('пустой этап не считается', () => {
+    const { data, planId } = withPlan();
+    const d = addStep(data, planId).data;
+    expect(planSummary(d, d.plans[0]!).steps).toBe(3);
+  });
+
+  it('запись этапа: одна запись на весь этап, цена и материалы — суммы', () => {
     const { data, planId, steps } = withPlan();
-    const r = bookStep(data, planId, steps[1], '2026-12-22', '10:00');
+    const r = bookStep(data, planId, steps[0], '2026-12-22', '10:00');
     const a = r.data.appointments.find((x) => x.id === r.id)!;
-    expect(a).toMatchObject({ patient: 'Дина С.', phone: '+7 900 000-00-01', serviceId: 'emax', price: 33000, cost: 9000, planStepId: steps[1], status: 'wait' });
-    expect(stepState(r.data, steps[1]).kind).toBe('booked');
-    expect(planOfAppointment(r.data, a)?.index).toBe(1);
+    expect(a).toMatchObject({
+      patient: 'Орлова М.',
+      phone: '+7 900 000-00-01',
+      serviceId: 'caries',
+      price: 29000,
+      cost: 800 * 2 + 500 * 3,
+      minutes: 120,
+      planStepId: steps[0],
+      status: 'wait',
+    });
+    expect(a.comment).toBe('Лечение кариеса, пломба × 2 (16, 26); Лечение одного канала × 3 (46)');
+    expect(stepState(r.data, steps[0]).kind).toBe('booked');
+    expect(planOfAppointment(r.data, a)?.index).toBe(0);
     expect(planSummary(r.data, r.data.plans[0]!).needsBooking).toBe(false);
+  });
+
+  it('пустой этап записать нельзя', () => {
+    const { data, planId } = withPlan();
+    const s = addStep(data, planId);
+    expect(() => bookStep(s.data, planId, s.id, '2026-12-22', '10:00')).toThrow();
   });
 
   it('«Принял» отмечает этап сделанным, оплата идёт в план; долг остаётся в «осталось»', () => {
     const { data, planId, steps } = withPlan();
-    const r = bookStep(data, planId, steps[0], '2026-12-02', '10:00');
-    const d = acceptVisit(r.data, r.id, { paid: 3000, cost: 500 }).data;
-    expect(stepState(d, steps[0]).kind).toBe('done');
-    expect(planSummary(d, d.plans[0]!)).toMatchObject({ done: 1, paid: 3000, remaining: 42000, needsBooking: true });
+    const r = bookStep(data, planId, steps[1], '2026-12-02', '10:00');
+    const d = acceptVisit(r.data, r.id, { paid: 3000, cost: 300 }).data;
+    expect(stepState(d, steps[1]).kind).toBe('done');
+    expect(planSummary(d, d.plans[0]!)).toMatchObject({ done: 1, paid: 3000, remaining: 38000, needsBooking: true });
   });
 
   it('перенос виден в плане, отмена возвращает этап в «не записан»', () => {
@@ -109,6 +185,15 @@ describe('план и календарь', () => {
     expect(planSummary(data, data.plans[0]!)).toMatchObject({ complete: true, needsBooking: false, remaining: 0 });
   });
 
+  it('правка и удаление услуги в этапе', () => {
+    const { data, planId, steps } = withPlan();
+    const item = data.plans[0]!.steps[0]!.items[1]!;
+    let d = editItem(data, planId, steps[0], item.id, { serviceId: 'canal', teeth: '46', price: 4000, qty: 2 });
+    expect(stepTotal(d.plans[0]!.steps[0]!)).toBe(14000 + 8000);
+    d = deleteItem(d, planId, steps[0], item.id);
+    expect(d.plans[0]!.steps[0]!.items).toHaveLength(1);
+  });
+
   it('удаление этапа или плана оставляет запись в календаре без пометки', () => {
     const { data, planId, steps } = withPlan();
     const r = bookStep(data, planId, steps[0], '2026-12-22', '10:00');
@@ -120,14 +205,6 @@ describe('план и календарь', () => {
     expect(d2.appointments[0]!.planStepId).toBeUndefined();
   });
 
-  it('смена имени меняет его и в будущих записях плана', () => {
-    const { data, planId, steps } = withPlan();
-    const r = bookStep(data, planId, steps[0], '2026-12-22', '10:00');
-    const d = editPlan(r.data, planId, { patient: 'Дина Сергеевна' });
-    expect(d.appointments[0]).toMatchObject({ patient: 'Дина Сергеевна' });
-    expect(d.appointments[0]!.phone).toBeUndefined();
-  });
-
   it('порядок этапов меняется', () => {
     const { data, planId, steps } = withPlan();
     const d = moveStep(data, planId, steps[2], -1);
@@ -135,26 +212,26 @@ describe('план и календарь', () => {
   });
 });
 
-describe('прогноз и список', () => {
+describe('прогноз, список, хранение', () => {
   it('сколько впереди: записано и не записано', () => {
     const { data, planId, steps } = withPlan();
-    const r = bookStep(data, planId, steps[1], '2026-12-22', '10:00');
-    expect(plansForecast(r.data)).toEqual({ booked: 33000, unbooked: 12000, waiting: 0 });
-    expect(plansForecast(data)).toEqual({ booked: 0, unbooked: 45000, waiting: 1 });
+    const r = bookStep(data, planId, steps[0], '2026-12-22', '10:00');
+    expect(plansForecast(r.data)).toEqual({ booked: 29000, unbooked: 12000, waiting: 0 });
+    expect(plansForecast(data)).toEqual({ booked: 0, unbooked: 41000, waiting: 1 });
   });
 
   it('в списке сначала те, кто ждёт записи', () => {
     const { data, planId, steps } = withPlan();
     let d = bookStep(data, planId, steps[0], '2026-12-22', '10:00').data;
-    d = addPlan(d, { patient: 'Павел Н.' }, '2026-12-01').data;
-    const pavel = d.plans[1]!.id;
-    d = addStep(d, pavel, { serviceId: 'canal', teeth: '36', price: 5000 });
-    expect(sortedPlans(d).map((x) => x.plan.patient)).toEqual(['Павел Н.', 'Дина С.']);
+    const p = addPlan(d, { lastName: 'Носов', firstName: 'Павел' }, '2026-12-01');
+    d = addItem(p.data, p.id, p.stepId, { serviceId: 'canal', teeth: '36', price: 5000, qty: 1 }).data;
+    expect(sortedPlans(d).map((x) => x.plan.patient)).toEqual(['Носов П.', 'Орлова М.']);
   });
 
   it('планы проходят проверку данных и сохраняются в копии', () => {
     const { data, planId, steps } = withPlan();
     const d = bookStep(data, planId, steps[0], '2026-12-22', '10:00').data;
+    d.settings.planConsent = 'Согласен.';
     expect(validateData(JSON.parse(JSON.stringify(d)))).toEqual(d);
   });
 
@@ -162,5 +239,23 @@ describe('прогноз и список', () => {
     const old = JSON.parse(JSON.stringify(base()));
     delete old.plans;
     expect(validateData(old).plans).toEqual([]);
+  });
+
+  it('планы прежнего вида (этап = одна услуга) переносятся, связь с календарём сохраняется', () => {
+    const old = JSON.parse(JSON.stringify(base()));
+    old.plans = [{ id: 'p1', patient: 'Дина С.', created: '2026-12-01', steps: [{ id: 's1', serviceId: 'emax', teeth: '26', price: 33000 }] }];
+    old.appointments = [
+      { id: 'a1', date: '2026-12-22', time: '10:00', minutes: 60, patient: 'Дина С.', serviceId: 'emax', price: 33000, cost: 9000, status: 'wait', payments: [], planStepId: 's1' },
+    ];
+    const d = validateData(old);
+    expect(d.plans[0]).toEqual({
+      id: 'p1',
+      patient: 'Дина С.',
+      lastName: 'Дина С.',
+      firstName: '',
+      created: '2026-12-01',
+      steps: [{ id: 's1', items: [{ id: 's1-1', serviceId: 'emax', teeth: '26', price: 33000, qty: 1 }] }],
+    });
+    expect(stepState(d, 's1').kind).toBe('booked');
   });
 });

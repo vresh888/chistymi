@@ -247,6 +247,63 @@ button.pchip { min-height: 32px; }
 .step-num.next { background: var(--accent); color: #fff; }
 .jaw-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -4px; }
 .jaw-chips .pchip { min-height: 36px; }
+/* Схема зубов «рот» */
+.mouth { background: linear-gradient(180deg, #ffe1dc, var(--gum)); border-radius: 30px; padding: 4px 0; margin: 12px 0 10px; }
+.mouth-svg { display: block; max-width: 400px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
+.mouth-cap { font-size: 12px; font-weight: 600; fill: #9a7a80; text-anchor: middle; }
+.mouth-side { font-size: 11px; fill: #b48c92; }
+.tooth { cursor: pointer; outline: none; }
+.tooth-body { fill: #fffdfb; stroke: #d9b8b3; stroke-width: 1.5; transition: fill 0.12s, stroke 0.12s; }
+.tooth-groove { stroke: #eedad6; stroke-width: 1.5; }
+.tooth-num { font-size: 10.5px; font-weight: 600; fill: #9a7a80; text-anchor: middle; }
+.tooth.sel .tooth-body { fill: var(--accent); stroke: var(--accent); }
+.tooth.sel .tooth-groove { stroke: rgba(255, 255, 255, 0.5); }
+.tooth.sel .tooth-num { fill: var(--accent); font-weight: 800; }
+.tooth:focus-visible .tooth-body { stroke: var(--ink); stroke-width: 2.5; }
+
+.stage-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }
+.stage-chip { min-height: 38px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); flex-shrink: 0; }
+.stage-chip.on { background: var(--accent); color: #fff; box-shadow: none; }
+.stage-chip.add { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--dim); }
+
+.card.stage-card { display: block; cursor: pointer; box-shadow: inset 0 0 0 1.5px transparent; }
+.card.stage-card.active { box-shadow: inset 0 0 0 2px var(--accent); }
+.stage-head { display: flex; align-items: center; gap: 10px; }
+.stage-title { flex: 1; font-family: var(--display); font-size: 15px; }
+.stage-menu { width: 36px; height: 36px; border-radius: 10px; background: var(--soft); font-size: 20px; line-height: 1; flex-shrink: 0; }
+.item-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 10px; width: 100%; text-align: left; padding: 9px 0; border-top: 1px solid var(--line2); margin-top: 8px; align-items: start; }
+.item-row + .item-row { margin-top: 0; }
+.item-dot { width: 10px; height: 10px; border-radius: 3px; margin-top: 6px; }
+.item-dot.round { border-radius: 50%; }
+.item-name { font-size: 15px; font-weight: 500; }
+.item-name small, .item-sum small { display: block; font-size: 13px; color: var(--dim); font-weight: 500; }
+.item-sum { text-align: right; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.screen.with-tray { padding-bottom: 90px; }
+.tray {
+  position: fixed; left: 12px; right: 12px; bottom: calc(var(--tabs-h) + var(--safe-b) + 12px); z-index: 15;
+  max-width: 496px; margin: 0 auto; background: var(--ink); color: #fff; border-radius: 22px;
+  padding: 10px 10px 10px 16px; display: flex; align-items: center; gap: 8px; box-shadow: 0 10px 30px rgba(43, 15, 24, 0.35);
+}
+/* Пока внизу панель выбранных зубов, плашка «Отменить» поднимается над ней. */
+body:has(.tray) .toast { bottom: calc(var(--tabs-h) + var(--safe-b) + 92px); }
+.tray-text { flex: 1; font-size: 14px; line-height: 1.3; }
+.tray-text b { display: block; font-size: 16px; }
+.tray-clear { width: 40px; height: 44px; border-radius: 12px; color: #fff; background: rgba(255, 255, 255, 0.14); flex-shrink: 0; }
+.tray .btn { flex-shrink: 0; }
+
+.svc-pick { max-height: 34vh; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.svc-opt { display: flex; justify-content: space-between; gap: 10px; width: 100%; text-align: left; padding: 11px 10px; border-radius: 12px; font-size: 15px; border-bottom: 1px solid var(--line2); }
+.svc-opt.on { background: #eef0ff; color: var(--accent); font-weight: 600; border-bottom-color: transparent; }
+.svc-current { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; color: var(--ink); font-size: 16px; font-weight: 500; }
+.link-btn { color: var(--accent); font-weight: 600; min-height: 32px; flex-shrink: 0; }
+.stepper { display: flex; align-items: center; justify-content: space-between; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 0 4px; color: var(--ink); }
+.stepper button { width: 40px; height: 40px; border-radius: 10px; background: var(--card); font-size: 20px; font-weight: 700; }
+.stepper button:disabled { opacity: 0.35; }
+.stepper b { font-size: 17px; }
+.calc-row { display: flex; justify-content: space-between; align-items: center; background: var(--gum); border-radius: 14px; padding: 12px 14px; font-weight: 600; }
+.calc-row b { font-family: var(--display); font-size: 18px; }
+
 .plan-delete { margin-top: 24px; color: var(--warn); }
 .plan-link { display: block; margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--accent); text-align: left; }
 input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--warn); }

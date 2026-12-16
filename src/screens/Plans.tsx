@@ -1,42 +1,53 @@
-// Вкладка «Планы»: планы лечения пациентов и запись этапов в календарь.
+// Вкладка «Планы»: планы лечения, схема зубов, этапы с услугами, запись этапа в календарь и PDF для пациента.
 
-import { useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { isShift, rub } from '../calc/calc';
-import type { AppData, Plan, PlanStep } from '../calc/types';
+import type { AppData, Plan, PlanItem, PlanStep } from '../calc/types';
 import { findOverlap } from '../app/actions';
 import { shortDate, todayIso, weekdayShort } from '../app/dates';
 import { goToDay, openPlanId } from '../app/nav';
+import { pdfFileName, planPdfBlob, sharePdf } from '../app/planPdf';
 import {
+  addItem,
   addPlan,
   addStep,
   bookStep,
+  canBook,
+  deleteItem,
   deletePlan,
   deleteStep,
+  editItem,
   editPlan,
-  editStep,
+  isJaw,
+  itemTotal,
   JAWS,
   moveStep,
   parseTeeth,
+  type PatientInput,
   planSummary,
   sortedPlans,
   stepState,
-  teethLabel,
+  stepTotal,
+  teethCount,
 } from '../app/plans';
-import { commit, data } from '../app/store';
+import { commit, data, showToast } from '../app/store';
+import { markOf, MARK_COLOR, planMarks, sortTeeth } from '../app/teeth';
 import { IconLeft, IconPlus } from '../ui/icons';
 import { MoneyInput } from '../ui/MoneyInput';
+import { Mouth } from '../ui/Mouth';
 import { Sheet } from '../ui/Sheet';
 
-/** План, который только что создали: у него сразу открывается окно первого этапа. */
-let addStepOnOpen: string | null = null;
+/** Только что созданный план: открыть его на первом этапе. */
+let openStepOnce: { planId: string; stepId: string } | null = null;
 
 const serviceName = (d: AppData, id: string) => d.services.find((s) => s.id === id)?.name ?? 'Услуга удалена';
 const when = (date: string, time: string) => shortDate(date) + ', ' + time;
+const zubov = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'зуб' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'зуба' : 'зубов');
 
 export function PlansScreen() {
   const d = data.value!;
   const plan = openPlanId.value ? d.plans.find((p) => p.id === openPlanId.value) : undefined;
-  return plan ? <PlanDetail d={d} plan={plan} /> : <PlanList d={d} />;
+  return plan ? <PlanDetail key={plan.id} d={d} plan={plan} /> : <PlanList d={d} />;
 }
 
 // ---------- Список планов ----------
@@ -56,7 +67,7 @@ function PlanList({ d }: { d: AppData }) {
 
       {list.length === 0 && (
         <div class="empty" style={{ marginTop: 6 }}>
-          Планов пока нет. Создайте план пациенту: этапы лечения с зубами и ценами. Каждый этап потом записывается в календарь одной кнопкой.
+          Планов пока нет. Создайте план пациенту: отметьте зубы на схеме, выберите услуги и разложите их по этапам. Готовый план можно скачать в PDF и отправить пациенту.
         </div>
       )}
 
@@ -78,9 +89,7 @@ function PlanList({ d }: { d: AppData }) {
               </span>
             )}
             <span class="card-line" style={{ alignItems: 'center', marginTop: sum.complete ? 4 : 0 }}>
-              <span class="card-sub">
-                {sum.steps === 0 ? 'этапов пока нет' : sum.done + ' из ' + sum.steps + ' этапов'}
-              </span>
+              <span class="card-sub">{sum.steps === 0 ? 'этапов пока нет' : sum.done + ' из ' + sum.steps + ' этапов'}</span>
               {sum.next && <span class="pchip pchip-next">{when(sum.next.date, sum.next.time)}</span>}
               {sum.needsBooking && <span class="pchip pchip-none">не записан</span>}
             </span>
@@ -93,9 +102,9 @@ function PlanList({ d }: { d: AppData }) {
           onClose={() => setCreating(false)}
           onSave={(input) => {
             const r = addPlan(d, input, todayIso());
-            commit(r.data, 'План создан: ' + input.patient.trim());
+            commit(r.data, 'План создан: ' + r.data.plans.at(-1)!.patient);
             setCreating(false);
-            addStepOnOpen = r.id;
+            openStepOnce = { planId: r.id, stepId: r.stepId };
             openPlanId.value = r.id;
           }}
         />
@@ -109,22 +118,68 @@ function PlanList({ d }: { d: AppData }) {
 type SheetState =
   | { kind: 'patient' }
   | { kind: 'delete' }
-  | { kind: 'step'; step?: PlanStep }
+  | { kind: 'item'; teeth: string; item?: PlanItem; stepId: string }
+  | { kind: 'step'; step: PlanStep }
   | { kind: 'book'; step: PlanStep }
+  | { kind: 'pdf'; blob: Blob }
   | null;
 
 function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
-  const [sheet, setSheet] = useState<SheetState>(() => {
-    if (addStepOnOpen !== plan.id) return null;
-    addStepOnOpen = null;
-    return { kind: 'step' };
+  const [sheet, setSheet] = useState<SheetState>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [milk, setMilk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [activeId, setActiveId] = useState<string>(() => {
+    if (openStepOnce?.planId === plan.id) {
+      const id = openStepOnce.stepId;
+      openStepOnce = null;
+      return id;
+    }
+    // Первый этап, который ещё не сделан; иначе последний.
+    return (plan.steps.find((s) => stepState(d, s.id).kind !== 'done') ?? plan.steps.at(-1))?.id ?? '';
   });
   const sum = planSummary(d, plan);
+  const marks = useMemo(() => planMarks(d, plan), [d, plan]);
   const close = () => setSheet(null);
-  const firstUnbooked = plan.steps.find((s) => stepState(d, s.id).kind === 'none')?.id;
+  const activeIndex = Math.max(0, plan.steps.findIndex((s) => s.id === activeId));
+  const active = plan.steps[activeIndex];
+
+  // Этап удалили — делаем активным другой.
+  useEffect(() => {
+    if (!plan.steps.some((s) => s.id === activeId) && plan.steps[0]) setActiveId(plan.steps.at(-1)!.id);
+  }, [plan.steps.length]);
+
+  function newStep(): string {
+    const r = addStep(d, plan.id);
+    commit(r.data, 'Этап ' + (plan.steps.length + 1) + ' добавлен');
+    setActiveId(r.id);
+    return r.id;
+  }
+
+  /** Куда добавлять услугу: активный этап; если плана без этапов — новый этап. */
+  function targetStep(): string {
+    return active ? active.id : newStep();
+  }
+
+  function toggle(n: number) {
+    setSelected((s) => (s.includes(n) ? s.filter((x) => x !== n) : sortTeeth([...s, n])));
+  }
+
+  async function makePdf() {
+    if (sum.steps === 0) return;
+    setBusy(true);
+    try {
+      const blob = await planPdfBlob(d, plan, todayIso());
+      setSheet({ kind: 'pdf', blob });
+    } catch (e) {
+      showToast('Не получилось собрать PDF: ' + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <div class="screen">
+    <div class={'screen' + (selected.length ? ' with-tray' : '')}>
       <div class="daybar" style={{ justifyContent: 'space-between' }}>
         <button type="button" class="icon-btn" aria-label="Все планы" onClick={() => (openPlanId.value = null)}>
           <IconLeft />
@@ -133,86 +188,114 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
           <h1 style={{ fontSize: 22 }}>{plan.patient}</h1>
           {plan.phone && <div class="daybar-sub">{plan.phone}</div>}
         </div>
-        <button type="button" class="btn" onClick={() => setSheet({ kind: 'patient' })}>Изменить</button>
-      </div>
-
-      <section class="hero" style={{ padding: '18px 20px' }} aria-label="Деньги по плану">
-        <div style={{ fontSize: 15, fontWeight: 500 }}>{sum.complete && sum.remaining === 0 ? 'План завершён' : 'Осталось по плану'}</div>
-        <div class="hero-sum num" style={{ fontSize: 'clamp(34px, 11vw, 44px)', margin: '4px 0 10px' }}>{rub(sum.remaining)}</div>
-        <div class="rows">
-          <div><span>Всего по плану</span><b>{rub(sum.total)}</b></div>
-          <div><span>Оплачено</span><b>{rub(sum.paid)}</b></div>
-        </div>
-      </section>
-
-      <div class="section-head">
-        <h2>Этапы: {plan.steps.length}</h2>
-        <button type="button" class="btn btn-primary" onClick={() => setSheet({ kind: 'step' })}>
-          <IconPlus />
-          Добавить этап
+        <button type="button" class="btn" onClick={() => setSheet({ kind: 'patient' })}>
+          Изменить
         </button>
       </div>
 
-      {plan.steps.length === 0 && (
-        <div class="empty">
-          <p>Этапов пока нет. Каждый этап — это услуга, зуб и цена.</p>
-          <button type="button" class="btn btn-primary btn-wide" style={{ marginTop: 12 }} onClick={() => setSheet({ kind: 'step' })}>
-            Выбрать услугу и зуб
-          </button>
-        </div>
-      )}
-
-      <div class="list">
+      <div class="stage-chips" role="tablist" aria-label="Этапы">
         {plan.steps.map((s, i) => {
           const st = stepState(d, s.id);
-          const svcMissing = !d.services.some((x) => x.id === s.serviceId);
           return (
-            <article class="card step-card">
-              <span class={'step-num' + (st.kind === 'done' ? ' done' : st.kind === 'booked' ? ' next' : '')} aria-hidden="true">
-                {st.kind === 'done' ? '✓' : i + 1}
-              </span>
-              <div style={{ minWidth: 0 }}>
-                <button type="button" class="card-open" onClick={() => setSheet({ kind: 'step', step: s })} aria-label={'Изменить этап ' + (i + 1)}>
-                  <span class="card-line">
-                    <b>
-                      {serviceName(d, s.serviceId)} <span class="dim-text">· {teethLabel(s.teeth)}</span>
-                    </b>
-                    <b class="num nowrap">{rub(s.price)}</b>
-                  </span>
-                </button>
-                <div style={{ marginTop: 8 }}>
-                  {st.kind === 'done' && <span class="pchip pchip-done">сделано {shortDate(st.a.date)}</span>}
-                  {st.kind === 'booked' && (
-                    <button type="button" class="pchip pchip-next" onClick={() => goToDay(st.a.date)}>
-                      записан: {when(st.a.date, st.a.time)} ›
-                    </button>
-                  )}
-                  {st.kind === 'none' &&
-                    (svcMissing ? (
-                      <span class="hint">Услуга удалена — выберите другую, чтобы записать.</span>
-                    ) : (
-                      <button type="button" class={'btn' + (s.id === firstUnbooked ? ' btn-primary' : '')} onClick={() => setSheet({ kind: 'book', step: s })}>
-                        Записать
-                      </button>
-                    ))}
-                </div>
-              </div>
-            </article>
+            <button type="button" role="tab" aria-selected={s.id === active?.id} class={'pchip stage-chip' + (s.id === active?.id ? ' on' : '')} onClick={() => setActiveId(s.id)}>
+              {st.kind === 'done' ? '✓ ' : ''}Этап {i + 1}
+            </button>
           );
         })}
+        <button type="button" class="pchip stage-chip add" onClick={newStep}>
+          + этап
+        </button>
       </div>
+
+      <div class="mouth">
+        <Mouth milk={milk} selected={selected} marks={marks} onToggle={toggle} />
+      </div>
+      <div class="jaw-chips" style={{ justifyContent: 'center', marginTop: 0 }}>
+        {JAWS.map((j) => (
+          <button type="button" class="pchip" onClick={() => setSheet({ kind: 'item', teeth: j, stepId: targetStep() })}>
+            {j === 'весь рот' ? j : j.replace(' челюсть', '')}
+          </button>
+        ))}
+        <button
+          type="button"
+          class={'pchip' + (milk ? ' pchip-next' : '')}
+          aria-pressed={milk}
+          onClick={() => {
+            setMilk(!milk);
+            setSelected([]);
+          }}
+        >
+          молочные
+        </button>
+      </div>
+      <p class="hint" style={{ textAlign: 'center' }}>
+        {active ? 'Нажмите на зубы, потом выберите услугу — она добавится в этап ' + (activeIndex + 1) + '.' : 'Нажмите на зубы, потом выберите услугу.'}
+      </p>
+
+      <div class="list" style={{ marginTop: 14 }}>
+        {plan.steps.map((s, i) => (
+          <StepCard
+            d={d}
+            step={s}
+            index={i}
+            active={s.id === active?.id}
+            onActivate={() => setActiveId(s.id)}
+            onItem={(item) => setSheet({ kind: 'item', teeth: item.teeth, item, stepId: s.id })}
+            onMenu={() => setSheet({ kind: 'step', step: s })}
+            onBook={() => setSheet({ kind: 'book', step: s })}
+          />
+        ))}
+      </div>
+
+      {sum.steps > 0 && (
+        <section class="hero" style={{ padding: '16px 20px', marginTop: 4 }} aria-label="Деньги по плану">
+          <div style={{ fontSize: 15, fontWeight: 500 }}>{sum.complete && sum.remaining === 0 ? 'План завершён' : 'Осталось по плану'}</div>
+          <div class="hero-sum num" style={{ fontSize: 'clamp(30px, 10vw, 40px)', margin: '4px 0 8px' }}>
+            {rub(sum.remaining)}
+          </div>
+          <div class="rows">
+            <div>
+              <span>Итого по плану</span>
+              <b>{rub(sum.total)}</b>
+            </div>
+            <div>
+              <span>Оплачено</span>
+              <b>{rub(sum.paid)}</b>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <button type="button" class="btn btn-primary btn-wide" style={{ marginTop: 14 }} disabled={busy || sum.steps === 0} onClick={makePdf}>
+        {busy ? 'Собираю PDF…' : '⤓ Скачать PDF для пациента'}
+      </button>
+      {sum.steps === 0 && <p class="hint" style={{ textAlign: 'center' }}>PDF появится, когда в плане будет хотя бы одна услуга.</p>}
 
       <button type="button" class="btn btn-ghost btn-wide plan-delete" onClick={() => setSheet({ kind: 'delete' })}>
         Удалить план
       </button>
 
+      {selected.length > 0 && (
+        <div class="tray" role="region" aria-label="Выбранные зубы">
+          <div class="tray-text">
+            Выбрано {selected.length} {zubov(selected.length)}
+            <b>{selected.join(', ')}</b>
+          </div>
+          <button type="button" class="tray-clear" onClick={() => setSelected([])} aria-label="Снять выбор">
+            ✕
+          </button>
+          <button type="button" class="btn btn-primary" onClick={() => setSheet({ kind: 'item', teeth: selected.join(', '), stepId: targetStep() })}>
+            Услуга →
+          </button>
+        </div>
+      )}
+
       {sheet?.kind === 'patient' && (
         <PatientSheet
           plan={plan}
           onClose={close}
-          onDelete={() => setSheet({ kind: 'delete' })}
           onSave={(input) => {
-            commit(editPlan(d, plan.id, input), 'План изменён');
+            commit(editPlan(d, plan.id, input), 'Данные пациента сохранены');
             close();
           }}
         />
@@ -229,8 +312,23 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
           }}
         />
       )}
+      {sheet?.kind === 'item' && (
+        <ItemSheet
+          d={d}
+          plan={plan}
+          stepId={sheet.stepId}
+          teeth={sheet.teeth}
+          item={sheet.item}
+          onClose={close}
+          onSave={(next, message) => {
+            commit(next, message);
+            setSelected([]);
+            close();
+          }}
+        />
+      )}
       {sheet?.kind === 'step' && (
-        <StepSheet
+        <StepMenu
           d={d}
           plan={plan}
           step={sheet.step}
@@ -253,84 +351,322 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
           }}
         />
       )}
+      {sheet?.kind === 'pdf' && (
+        <Sheet
+          title="PDF готов"
+          subtitle={pdfFileName(plan)}
+          confirmLabel="Сохранить или отправить"
+          onClose={close}
+          onConfirm={async () => {
+            try {
+              const r = await sharePdf(sheet.blob, pdfFileName(plan));
+              if (r !== 'cancelled') close();
+            } catch (e) {
+              showToast('Не получилось: ' + (e instanceof Error ? e.message : String(e)));
+            }
+          }}
+        >
+          <p class="hint">На iPhone откроется меню «Поделиться»: «Сохранить в Файлы», WhatsApp, Telegram или «Напечатать».</p>
+        </Sheet>
+      )}
     </div>
+  );
+}
+
+// ---------- Карточка этапа ----------
+
+function StepCard({
+  d,
+  step,
+  index,
+  active,
+  onActivate,
+  onItem,
+  onMenu,
+  onBook,
+}: {
+  d: AppData;
+  step: PlanStep;
+  index: number;
+  active: boolean;
+  onActivate: () => void;
+  onItem: (i: PlanItem) => void;
+  onMenu: () => void;
+  onBook: () => void;
+}) {
+  const st = stepState(d, step.id);
+  return (
+    <article class={'card stage-card' + (active ? ' active' : '')} onClick={onActivate}>
+      <div class="stage-head">
+        <span class={'step-num' + (st.kind === 'done' ? ' done' : st.kind === 'booked' ? ' next' : '')} aria-hidden="true">
+          {st.kind === 'done' ? '✓' : index + 1}
+        </span>
+        <b class="stage-title">Этап {index + 1}</b>
+        <b class="num nowrap">{rub(stepTotal(step))}</b>
+        <button
+          type="button"
+          class="stage-menu"
+          aria-label={'Действия с этапом ' + (index + 1)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onMenu();
+          }}
+        >
+          ⋯
+        </button>
+      </div>
+
+      {step.items.length === 0 && <p class="hint" style={{ margin: '8px 0 0' }}>Пусто. {active ? 'Отметьте зубы на схеме и выберите услугу.' : 'Нажмите, чтобы добавлять услуги сюда.'}</p>}
+
+      {step.items.map((it) => {
+        const mark = markOf(serviceName(d, it.serviceId));
+        return (
+          <button
+            type="button"
+            class="item-row"
+            onClick={(e) => {
+              e.stopPropagation();
+              onItem(it);
+            }}
+          >
+            <i class={'item-dot' + (mark === 'canal' || mark === 'other' ? ' round' : '')} style={{ background: MARK_COLOR[mark] }} aria-hidden="true" />
+            <span class="item-name">
+              {serviceName(d, it.serviceId)}
+              <small>{it.teeth}</small>
+            </span>
+            <span class="item-sum">
+              {rub(itemTotal(it))}
+              {it.qty > 1 && <small>{rub(it.price)} × {it.qty}</small>}
+            </span>
+          </button>
+        );
+      })}
+
+      {step.items.length > 0 && (
+        <div style={{ marginTop: 10 }}>
+          {st.kind === 'done' && <span class="pchip pchip-done">сделано {shortDate(st.a.date)}</span>}
+          {st.kind === 'booked' && (
+            <button
+              type="button"
+              class="pchip pchip-next"
+              onClick={(e) => {
+                e.stopPropagation();
+                goToDay(st.a.date);
+              }}
+            >
+              записан: {when(st.a.date, st.a.time)} ›
+            </button>
+          )}
+          {st.kind === 'none' &&
+            (canBook(d, step) ? (
+              <button
+                type="button"
+                class="btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onBook();
+                }}
+              >
+                Записать этап
+              </button>
+            ) : (
+              <span class="hint">Первая услуга этапа удалена из списка услуг — замените её, чтобы записать.</span>
+            ))}
+        </div>
+      )}
+    </article>
   );
 }
 
 // ---------- Пациент ----------
 
-function PatientSheet({
-  plan,
-  onClose,
-  onSave,
-  onDelete,
-}: {
-  plan?: Plan;
-  onClose: () => void;
-  onSave: (input: { patient: string; phone: string }) => void;
-  onDelete?: () => void;
-}) {
-  const [patient, setPatient] = useState(plan?.patient ?? '');
+function PatientSheet({ plan, onClose, onSave }: { plan?: Plan; onClose: () => void; onSave: (input: PatientInput) => void }) {
+  const [lastName, setLast] = useState(plan?.lastName ?? '');
+  const [firstName, setFirst] = useState(plan?.firstName ?? '');
+  const [middleName, setMiddle] = useState(plan?.middleName ?? '');
   const [phone, setPhone] = useState(plan?.phone ?? '');
+  const val = (f: (s: string) => void) => (e: Event) => f((e.target as HTMLInputElement).value);
   return (
     <Sheet
       title={plan ? 'Пациент' : 'Новый план лечения'}
-      {...(plan ? {} : { subtitle: 'Шаг 1 из 2: пациент. Дальше — услуги и зубы.' })}
-      confirmLabel={plan ? 'Сохранить' : 'Дальше'}
-      confirmDisabled={!patient.trim()}
+      {...(plan ? {} : { subtitle: 'Шаг 1 из 2: пациент. Дальше — зубы.' })}
+      confirmLabel={plan ? 'Сохранить' : 'Дальше: зубы →'}
+      confirmDisabled={!lastName.trim() && !firstName.trim()}
       focusFirstField={!plan}
       onClose={onClose}
-      onConfirm={() => onSave({ patient, phone })}
+      onConfirm={() => onSave({ lastName, firstName, middleName, phone })}
     >
-      <label class="field" for="pl-patient">
-        Пациент
-        <input id="pl-patient" autoComplete="off" value={patient} placeholder="Имя и первая буква фамилии" onInput={(e) => setPatient((e.target as HTMLInputElement).value)} />
+      <label class="field" for="pl-last">
+        Фамилия
+        <input id="pl-last" autoComplete="off" autoCapitalize="words" value={lastName} onInput={val(setLast)} />
       </label>
+      <div class="grid2">
+        <label class="field" for="pl-first">
+          Имя
+          <input id="pl-first" autoComplete="off" autoCapitalize="words" value={firstName} onInput={val(setFirst)} />
+        </label>
+        <label class="field" for="pl-middle">
+          Отчество
+          <input id="pl-middle" autoComplete="off" autoCapitalize="words" value={middleName} placeholder="необязательно" onInput={val(setMiddle)} />
+        </label>
+      </div>
       <label class="field" for="pl-phone">
         Телефон для напоминаний
-        <input id="pl-phone" type="tel" autoComplete="off" value={phone} placeholder="+7" onInput={(e) => setPhone((e.target as HTMLInputElement).value)} />
+        <input id="pl-phone" type="tel" autoComplete="off" value={phone} placeholder="+7" onInput={val(setPhone)} />
       </label>
-      {plan && <p class="hint">Имя и телефон поменяются и в будущих записях по этому плану.</p>}
-      {onDelete && (
-        <button type="button" class="link-danger" onClick={onDelete}>
-          Удалить план
+      <p class="hint">{plan ? 'Имя и телефон поменяются и в будущих записях по этому плану.' : 'Имя нужно для обращения в PDF: «Уважаемый(ая) Марина».'}</p>
+    </Sheet>
+  );
+}
+
+// ---------- Услуга на зубы ----------
+
+function ItemSheet({
+  d,
+  plan,
+  stepId,
+  teeth: initialTeeth,
+  item,
+  onClose,
+  onSave,
+}: {
+  d: AppData;
+  plan: Plan;
+  stepId: string;
+  teeth: string;
+  item?: PlanItem | undefined;
+  onClose: () => void;
+  onSave: (next: AppData, message: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [serviceId, setServiceId] = useState(item?.serviceId ?? '');
+  const [teeth, setTeeth] = useState(initialTeeth);
+  const [price, setPrice] = useState(item?.price ?? 0);
+  const [qty, setQty] = useState(item?.qty ?? teethCount(initialTeeth));
+  const [askDelete, setAskDelete] = useState(false);
+  const check = parseTeeth(teeth);
+  const svc = d.services.find((s) => s.id === serviceId);
+  const stepIndex = plan.steps.findIndex((s) => s.id === stepId);
+  const q = query.trim().toLowerCase();
+  const list = d.services.filter((s) => !q || s.name.toLowerCase().includes(q));
+
+  if (askDelete && item) {
+    return (
+      <Sheet
+        title="Убрать услугу из этапа?"
+        subtitle={serviceName(d, item.serviceId) + ' · ' + item.teeth}
+        confirmLabel="Да, убрать"
+        onClose={() => setAskDelete(false)}
+        onConfirm={() => onSave(deleteItem(d, plan.id, stepId, item.id), 'Услуга убрана из этапа')}
+      />
+    );
+  }
+
+  function save() {
+    if (!check.ok || !svc) return;
+    const input = { serviceId, teeth: check.value, price, qty };
+    if (item) onSave(editItem(d, plan.id, stepId, item.id, input), 'Услуга изменена');
+    else onSave(addItem(d, plan.id, stepId, input).data, svc.name + ' → этап ' + (stepIndex + 1));
+  }
+
+  return (
+    <Sheet
+      title={item ? 'Услуга в этапе ' + (stepIndex + 1) : isJaw(initialTeeth) ? initialTeeth[0]!.toUpperCase() + initialTeeth.slice(1) : (teethCount(initialTeeth) > 1 ? 'Зубы ' : 'Зуб ') + initialTeeth}
+      confirmLabel={item ? 'Сохранить' : 'В этап ' + (stepIndex + 1)}
+      confirmDisabled={!check.ok || !svc}
+      onClose={onClose}
+      onConfirm={save}
+    >
+      {item && (
+        <label class="field" for="it-teeth">
+          Зубы
+          <input id="it-teeth" autoComplete="off" value={teeth} aria-invalid={!check.ok} onInput={(e) => setTeeth((e.target as HTMLInputElement).value)} />
+        </label>
+      )}
+      {!check.ok && <p class="warn-text">{check.error}</p>}
+
+      {!svc || !item ? (
+        <>
+          <label class="field" for="it-q">
+            Услуга
+            <input id="it-q" type="search" autoComplete="off" placeholder="Поиск: кариес, коронка…" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
+          </label>
+          <div class="svc-pick" role="listbox" aria-label="Услуги">
+            {list.length === 0 && <p class="hint">Ничего не нашлось. Новую услугу можно добавить в разделе «Услуги».</p>}
+            {list.map((s) => (
+              <button
+                type="button"
+                role="option"
+                aria-selected={s.id === serviceId}
+                class={'svc-opt' + (s.id === serviceId ? ' on' : '')}
+                onClick={() => {
+                  setServiceId(s.id);
+                  setPrice(s.price);
+                }}
+              >
+                <span>{s.name}</span>
+                <span class="nowrap">{rub(s.price)}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div class="field">
+          Услуга
+          <div class="svc-current">
+            <span>{svc.name}</span>
+            <button type="button" class="link-btn" onClick={() => setServiceId('')}>
+              Другая
+            </button>
+          </div>
+        </div>
+      )}
+
+      {svc && (
+        <>
+          <div class="grid2" style={{ alignItems: 'end' }}>
+            <MoneyInput id="it-price" label="Цена за единицу" value={price} onInput={setPrice} />
+            <div class="field">
+              Количество
+              <div class="stepper">
+                <button type="button" aria-label="Меньше" disabled={qty <= 1} onClick={() => setQty(Math.max(1, qty - 1))}>
+                  −
+                </button>
+                <b aria-live="polite">{qty}</b>
+                <button type="button" aria-label="Больше" onClick={() => setQty(qty + 1)}>
+                  +
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="calc-row">
+            <span>
+              {rub(price)} × {qty}
+            </span>
+            <b class="num">{rub(price * qty)}</b>
+          </div>
+        </>
+      )}
+      {item && (
+        <button type="button" class="link-danger" onClick={() => setAskDelete(true)}>
+          Убрать из этапа
         </button>
       )}
     </Sheet>
   );
 }
 
-// ---------- Этап ----------
+// ---------- Действия с этапом ----------
 
-function StepSheet({
-  d,
-  plan,
-  step,
-  onClose,
-  onSave,
-}: {
-  d: AppData;
-  plan: Plan;
-  step?: PlanStep | undefined;
-  onClose: () => void;
-  onSave: (next: AppData, message: string) => void;
-}) {
-  const first = d.services[0];
-  const [serviceId, setServiceId] = useState(step?.serviceId ?? first?.id ?? '');
-  const [teeth, setTeeth] = useState(step?.teeth ?? '');
-  const [price, setPrice] = useState(step?.price ?? first?.price ?? 0);
-  const [touched, setTouched] = useState(false);
+function StepMenu({ d, plan, step, onClose, onSave }: { d: AppData; plan: Plan; step: PlanStep; onClose: () => void; onSave: (next: AppData, message: string) => void }) {
+  const index = plan.steps.findIndex((s) => s.id === step.id);
   const [askDelete, setAskDelete] = useState(false);
-  const check = parseTeeth(teeth);
-  const svcOk = d.services.some((s) => s.id === serviceId);
-  const index = step ? plan.steps.findIndex((s) => s.id === step.id) : -1;
-  const booked = step ? stepState(d, step.id).kind !== 'none' : false;
-
-  if (askDelete && step) {
+  const booked = stepState(d, step.id).kind !== 'none';
+  if (askDelete) {
     return (
       <Sheet
         title={'Удалить этап ' + (index + 1) + '?'}
-        subtitle={serviceName(d, step.serviceId) + ' · ' + teethLabel(step.teeth)}
+        subtitle={step.items.length ? 'Услуг в этапе: ' + step.items.length + ', ' + rub(stepTotal(step)) : 'Этап пустой.'}
         confirmLabel="Да, удалить"
         onClose={() => setAskDelete(false)}
         onConfirm={() => onSave(deleteStep(d, plan.id, step.id), 'Этап удалён')}
@@ -339,117 +675,40 @@ function StepSheet({
       </Sheet>
     );
   }
-
-  function save() {
-    if (!check.ok || !svcOk) return;
-    const input = { serviceId, teeth: check.value, price };
-    onSave(step ? editStep(d, plan.id, step.id, input) : addStep(d, plan.id, input), step ? 'Этап изменён' : 'Этап добавлен');
-  }
-
   return (
-    <Sheet
-      title={step ? 'Этап ' + (index + 1) : 'Этап ' + (plan.steps.length + 1) + ': услуга и зуб'}
-      subtitle={plan.patient}
-      confirmLabel={step ? 'Сохранить' : 'Добавить'}
-      confirmDisabled={!check.ok || !svcOk}
-      onClose={onClose}
-      onConfirm={save}
-    >
-      <label class="field" for="st-service">
-        Услуга
-        <select
-          id="st-service"
-          value={serviceId}
-          onChange={(e) => {
-            const id = (e.target as HTMLSelectElement).value;
-            setServiceId(id);
-            const s = d.services.find((x) => x.id === id);
-            if (s) setPrice(s.price);
-          }}
-        >
-          {d.services.map((s) => (
-            <option value={s.id}>{s.name} · {rub(s.price)}</option>
-          ))}
-          {!svcOk && <option value={serviceId}>Услуга удалена</option>}
-        </select>
-      </label>
-      <label class="field" for="st-teeth">
-        Зуб
-        <input
-          id="st-teeth"
-          autoComplete="off"
-          inputMode="text"
-          value={teeth}
-          placeholder="Например: 26 или 31, 32"
-          aria-invalid={touched && !check.ok}
-          onInput={(e) => {
-            setTeeth((e.target as HTMLInputElement).value);
-            setTouched(true);
-          }}
-        />
-      </label>
-      <div class="jaw-chips">
-        {JAWS.map((j) => (
-          <button type="button" class={'pchip' + (teeth === j ? ' pchip-next' : '')} aria-pressed={teeth === j} onClick={() => { setTeeth(j); setTouched(true); }}>
-            {j}
-          </button>
-        ))}
-      </div>
-      {touched && !check.ok ? (
-        <p class="warn-text">{check.error}</p>
-      ) : (
-        <p class="hint">Номер по международной схеме: 11–48, молочные 51–85. Несколько зубов — через запятую.</p>
-      )}
-      <MoneyInput id="st-price" label="Цена для этого пациента" value={price} onInput={setPrice} />
-      {step && (
-        <div class="btn-row">
-          <button type="button" class="btn" disabled={index <= 0} onClick={() => onSave(moveStep(d, plan.id, step.id, -1), 'Этап перемещён выше')}>
-            ↑ Выше
-          </button>
-          <button type="button" class="btn" disabled={index >= plan.steps.length - 1} onClick={() => onSave(moveStep(d, plan.id, step.id, 1), 'Этап перемещён ниже')}>
-            ↓ Ниже
-          </button>
-        </div>
-      )}
-      {step && booked && <p class="hint">Цена в уже созданной записи не изменится — её можно поправить в самой записи на экране «День».</p>}
-      {step && (
-        <button type="button" class="link-danger" onClick={() => setAskDelete(true)}>
-          Удалить этап
+    <Sheet title={'Этап ' + (index + 1)} onClose={onClose}>
+      <div class="btn-row">
+        <button type="button" class="btn" disabled={index <= 0} onClick={() => onSave(moveStep(d, plan.id, step.id, -1), 'Этап перемещён выше')}>
+          ↑ Раньше
         </button>
-      )}
+        <button type="button" class="btn" disabled={index >= plan.steps.length - 1} onClick={() => onSave(moveStep(d, plan.id, step.id, 1), 'Этап перемещён ниже')}>
+          ↓ Позже
+        </button>
+      </div>
+      {booked && <p class="hint">Цена в уже созданной записи не меняется при правке этапа — её можно поправить в самой записи на экране «День».</p>}
+      <button type="button" class="link-danger" onClick={() => setAskDelete(true)}>
+        Удалить этап
+      </button>
     </Sheet>
   );
 }
 
 // ---------- Записать этап в календарь ----------
 
-function BookSheet({
-  d,
-  plan,
-  step,
-  onClose,
-  onBook,
-}: {
-  d: AppData;
-  plan: Plan;
-  step: PlanStep;
-  onClose: () => void;
-  onBook: (date: string, time: string) => void;
-}) {
+function BookSheet({ d, plan, step, onClose, onBook }: { d: AppData; plan: Plan; step: PlanStep; onClose: () => void; onBook: (date: string, time: string) => void }) {
   const today = todayIso();
   const nextShift = d.shifts.find((s) => s >= today) ?? today;
   const [date, setDate] = useState(nextShift);
   const [time, setTime] = useState('10:00');
-  const svc = d.services.find((s) => s.id === step.serviceId);
-  const minutes = svc?.minutes ?? 60;
+  const minutes = step.items.reduce((m, i) => m + (d.services.find((s) => s.id === i.serviceId)?.minutes ?? 0), 0) || 60;
   const index = plan.steps.findIndex((s) => s.id === step.id);
   const clash = date && time ? findOverlap(d, date, time, minutes) : undefined;
   return (
     <Sheet
-      title={'Записать: ' + serviceName(d, step.serviceId)}
-      subtitle={plan.patient + ' · этап ' + (index + 1) + ' из ' + plan.steps.length + ' · ' + teethLabel(step.teeth) + ' · ' + rub(step.price) + ' · ' + minutes + ' мин'}
+      title={'Записать этап ' + (index + 1)}
+      subtitle={plan.patient + ' · ' + step.items.map((i) => serviceName(d, i.serviceId)).join(', ') + ' · ' + rub(stepTotal(step)) + ' · ' + minutes + ' мин'}
       confirmLabel="Да, записать"
-      confirmDisabled={!date || !time || !svc}
+      confirmDisabled={!date || !time}
       onClose={onClose}
       onConfirm={() => onBook(date, time)}
     >
@@ -465,10 +724,14 @@ function BookSheet({
       </div>
       {date && (
         <p class="hint">
-          {weekdayShort(date)}: {isShift(d, date) ? 'смена' : 'смены нет'}.{!clash && time ? ' В это время свободно.' : ''}
+          {weekdayShort(date)}: {isShift(d, date) ? 'смена' : 'смены нет'}.{!clash && time ? ' В это время свободно.' : ''} Длительность можно поправить в записи на экране «День».
         </p>
       )}
-      {clash && <p class="warn-text">Время пересекается: {clash.patient}, {clash.time}</p>}
+      {clash && (
+        <p class="warn-text">
+          Время пересекается: {clash.patient}, {clash.time}
+        </p>
+      )}
     </Sheet>
   );
 }

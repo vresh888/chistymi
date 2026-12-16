@@ -17,7 +17,7 @@ import {
   whatsappUrl,
 } from '../app/actions';
 import { dayDate, goToPlan, tab } from '../app/nav';
-import { planOfAppointment, teethLabel } from '../app/plans';
+import { planOfAppointment } from '../app/plans';
 import { dayTitle, longDate, shortDate, todayIso, weekdayShort, whenPhrase } from '../app/dates';
 import { commit, data, replaceAll, showToast } from '../app/store';
 import { demoData } from '../dev/demo';
@@ -271,7 +271,7 @@ function AppointmentCard({ a, service, plan, isNext, onOpen, onAccept, onConfirm
         </button>
         {plan && (
           <button type="button" class="plan-link" onClick={() => goToPlan(plan.plan.id)}>
-            План: этап {plan.index + 1} из {plan.plan.steps.length} · {teethLabel(plan.step.teeth)} ›
+            План: этап {plan.index + 1} из {plan.plan.steps.length} ›
           </button>
         )}
         {owed > 0 && <span class="chip-debt">Долг {rub(owed)}</span>}

@@ -2,7 +2,7 @@
 // Цель — не пустить в приложение битые данные, которые сломают расчёты.
 
 import { defaultServices } from '../app/priceList';
-import type { AppData, Appointment, AppointmentStatus, MonthlyExpense, Payment, Plan, PlanStep, Service, Settings } from '../calc/types';
+import type { AppData, Appointment, AppointmentStatus, MonthlyExpense, Payment, Plan, PlanItem, PlanStep, Service, Settings } from '../calc/types';
 
 /** Начальные данные для нового телефона: условия врача и услуги с его сайта, без пациентов. */
 export function emptyData(): AppData {
@@ -56,7 +56,7 @@ function arr(o: Obj, k: string, where: string): unknown[] {
 function settings(x: unknown): Settings {
   if (!isObj(x)) fail('настройки');
   const w = 'настройки';
-  return {
+  const s: Settings = {
     rentMonthly: num(x, 'rentMonthly', w),
     rentShifts: num(x, 'rentShifts', w, 1),
     assistantPerShift: num(x, 'assistantPerShift', w),
@@ -65,6 +65,9 @@ function settings(x: unknown): Settings {
       return { id: str(e, 'id', 'расход'), name: str(e, 'name', 'расход'), amount: num(e, 'amount', 'расход') };
     }),
   };
+  const consent = optStr(x, 'planConsent', w);
+  if (consent !== undefined) s.planConsent = consent;
+  return s;
 }
 
 function service(x: unknown): Service {
@@ -110,24 +113,45 @@ function appointment(x: unknown): Appointment {
   return a;
 }
 
+function planItem(x: unknown, id?: string): PlanItem {
+  if (!isObj(x)) fail('услуга в плане');
+  const w = 'услуга в плане';
+  const teeth = str(x, 'teeth', w);
+  if (!teeth.trim()) fail(w + ': teeth');
+  return {
+    id: id ?? str(x, 'id', w),
+    serviceId: str(x, 'serviceId', w),
+    teeth,
+    price: num(x, 'price', w),
+    qty: x.qty === undefined ? 1 : num(x, 'qty', w, 1),
+  };
+}
+
 function planStep(x: unknown): PlanStep {
   if (!isObj(x)) fail('этап плана');
   const w = 'этап плана';
-  const teeth = str(x, 'teeth', w);
-  if (!teeth.trim()) fail(w + ': teeth');
-  return { id: str(x, 'id', w), serviceId: str(x, 'serviceId', w), teeth, price: num(x, 'price', w) };
+  const id = str(x, 'id', w);
+  // Прежний формат: этап = одна услуга. Переносим в этап с одной строкой, id этапа сохраняется (связь с календарём).
+  if (x.items === undefined && x.serviceId !== undefined) return { id, items: [planItem(x, id + '-1')] };
+  return { id, items: arr(x, 'items', w).map((i) => planItem(i)) };
 }
 
 function plan(x: unknown): Plan {
   if (!isObj(x)) fail('план');
   const w = 'план';
+  const patient = str(x, 'patient', w);
   const p: Plan = {
     id: str(x, 'id', w),
-    patient: str(x, 'patient', w),
+    patient,
+    // В прежнем формате было только одно поле имени.
+    lastName: x.lastName === undefined ? patient : str(x, 'lastName', w),
+    firstName: x.firstName === undefined ? '' : str(x, 'firstName', w),
     created: str(x, 'created', w, DATE),
     steps: arr(x, 'steps', w).map(planStep),
   };
+  const middleName = optStr(x, 'middleName', w);
   const phone = optStr(x, 'phone', w);
+  if (middleName !== undefined) p.middleName = middleName;
   if (phone !== undefined) p.phone = phone;
   return p;
 }

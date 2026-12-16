@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Макет: схема зубов и PDF плана</title>
+<style>
+  @import url('../node_modules/@fontsource/onest/400.css');
+  @import url('../node_modules/@fontsource/onest/500.css');
+  @import url('../node_modules/@fontsource/onest/600.css');
+  @import url('../node_modules/@fontsource/onest/700.css');
+  @import url('../node_modules/@fontsource/unbounded/700.css');
+  :root { --bg:#fff7f5; --ink:#2b0f18; --dim:#7a5560; --line:#f0dedc; --gum:#ffd3ce; --soft:#fff0ee; --accent:#2337ff; --good:#1f6b45; --warn:#8a3410; --warn-bg:#ffe8d9; --card:#fff;
+          --m-fill:#20a35a; --m-canal:#8b3fd9; --m-crown:#e0a100; --m-out:#e0262b; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: Onest, system-ui, sans-serif; background: #ece4e2; color: var(--ink); padding: 28px; }
+  h1.page { font-family: Unbounded; font-size: 22px; margin-bottom: 6px; }
+  p.lead { color: var(--dim); margin-bottom: 8px; max-width: 980px; line-height: 1.45; }
+  .row { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; margin-top: 22px; }
+  .cap { font-weight: 600; margin: 0 0 10px 4px; }
+  .phone { width: 375px; height: 812px; background: var(--bg); border-radius: 44px; box-shadow: 0 0 0 10px #1b0a10, 0 20px 50px rgba(0,0,0,.25); position: relative; overflow: hidden; padding: 54px 16px 0; }
+  .scroll { height: calc(100% - 84px); overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .bar h2 { font-family: Unbounded; font-size: 20px; flex: 1; }
+  .back { width: 44px; height: 44px; border-radius: 14px; background: #fff; display: grid; place-items: center; font-size: 20px; }
+  .btn { border: 0; border-radius: 16px; min-height: 48px; padding: 0 18px; font: 600 16px Onest; background: var(--soft); color: var(--ink); }
+  .btn.p { background: var(--accent); color: #fff; }
+  .btn.sm { min-height: 38px; padding: 0 14px; font-size: 15px; border-radius: 12px; }
+  .btn.wide { width: 100%; }
+  .card { background: var(--card); border-radius: 22px; padding: 14px 16px; margin-bottom: 10px; }
+  .sub { color: var(--dim); font-size: 14px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { display: inline-block; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+  .chip.on { background: var(--accent); color: #fff; box-shadow: none; }
+  .chip.add { background: transparent; box-shadow: inset 0 0 0 1.5px dashed; border: 1.5px dashed var(--dim); box-shadow: none; color: var(--dim); }
+  .mouth { background: linear-gradient(180deg, #ffe1dc, #ffd3ce); border-radius: 30px; padding: 6px 0 4px; margin: 10px 0; position: relative; }
+  .mouth svg { display: block; margin: 0 auto; }
+  .tray { position: absolute; left: 12px; right: 12px; bottom: 96px; background: var(--ink); color: #fff; border-radius: 22px; padding: 12px 12px 12px 16px; display: flex; align-items: center; gap: 10px; box-shadow: 0 10px 30px rgba(43,15,24,.35); }
+  .tray .t { flex: 1; font-size: 14px; line-height: 1.3; }
+  .tray .t b { font-size: 16px; }
+  .tabs { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: #fff; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(6, 1fr); padding: 8px 2px 0; }
+  .tab { text-align: center; font-size: 11px; color: var(--dim); }
+  .tab b { display: block; width: 22px; height: 22px; margin: 0 auto 4px; border-radius: 6px; border: 2px solid currentColor; }
+  .tab.on { color: var(--accent); font-weight: 700; }
+  .dim { position: absolute; inset: 0; background: rgba(43,15,24,.35); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 28px 28px 0 0; padding: 12px 20px 28px; }
+  .grip { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 12px; }
+  .sheet h3 { font-family: Unbounded; font-size: 19px; margin-bottom: 4px; }
+  .field { margin-top: 12px; font-size: 14px; color: var(--dim); }
+  .field div { margin-top: 6px; background: var(--soft); border-radius: 14px; padding: 13px 14px; color: var(--ink); font-size: 16px; }
+  .field div.ph { color: #b89aa1; }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .acts { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; margin-top: 16px; }
+  .svc { display: flex; justify-content: space-between; gap: 10px; padding: 12px 4px; border-top: 1px solid var(--line); font-size: 15px; }
+  .svc.on { background: #eef0ff; border-radius: 14px; border-top-color: transparent; padding: 12px; margin: 0 -8px; font-weight: 600; color: var(--accent); }
+  .calc { background: var(--gum); border-radius: 18px; padding: 12px 14px; margin-top: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .stepper { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; }
+  .stepper i { width: 30px; height: 30px; border-radius: 10px; background: #fff; display: grid; place-items: center; font-style: normal; }
+  .stage-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .stage-h b { font-family: Unbounded; font-size: 15px; }
+  .li { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; align-items: start; }
+  .li .dot { width: 10px; height: 10px; border-radius: 3px; margin-top: 4px; }
+  .li .teeth { color: var(--dim); font-size: 13px; }
+  .li .sum { text-align: right; white-space: nowrap; font-weight: 600; }
+  .li .sum small { display: block; color: var(--dim); font-weight: 500; font-size: 12px; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--dim); justify-content: center; margin: 2px 0 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .note { max-width: 375px; color: var(--dim); font-size: 14px; line-height: 1.45; margin-top: 18px; }
+  .pdfbtn { position: absolute; left: 16px; right: 16px; bottom: 96px; }
+
+  /* PDF */
+  .a4 { width: 794px; min-height: 1123px; background: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.18); padding: 56px 64px; font-family: Onest; color: #1a1a1a; }
+  .a4 h1 { font-family: Unbounded; font-size: 26px; text-align: center; margin-bottom: 26px; }
+  .a4 .pat { font-size: 15px; display: flex; justify-content: space-between; }
+  .a4 .greet { font-size: 16px; font-weight: 700; margin: 22px 0 6px; line-height: 1.4; }
+  .a4 table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .a4 th { text-align: left; font-weight: 700; padding: 6px 6px; border-bottom: 1.5px solid #1a1a1a; }
+  .a4 td { padding: 7px 6px; vertical-align: top; border-bottom: 1px solid #e5e5e5; }
+  .a4 table { table-layout: fixed; }
+  .a4 th:nth-child(3) { width: 110px; } .a4 th:nth-child(4) { width: 70px; } .a4 th:nth-child(5) { width: 90px; }
+  .a4 .r { text-align: right; white-space: nowrap; }
+  .a4 .c { text-align: center; }
+  .a4 .teeth { color: #555; font-size: 12.5px; }
+  .a4 .st { display: flex; justify-content: space-between; font-weight: 700; font-size: 17px; margin: 22px 0 4px; }
+  .a4 .total { font-size: 19px; font-weight: 800; margin: 24px 0 18px; padding: 12px 16px; background: #f3f4ff; border-radius: 10px; display: flex; justify-content: space-between; }
+  .a4 .consent { font-size: 13.5px; line-height: 1.55; font-weight: 600; }
+  .a4 .consent p { margin-bottom: 8px; }
+  .a4 .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 34px; font-size: 13px; color: #444; }
+  .a4 .sign div { border-top: 1px solid #1a1a1a; padding-top: 6px; }
+  .a4 .lg { display: flex; gap: 18px; justify-content: center; font-size: 12px; color: #444; margin-top: 4px; }
+  .a4 .lg span { display: inline-flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+<h1 class="page">Схема зубов и план в PDF — макет</h1>
+<p class="lead">Вымышленный пациент. После ФИО и телефона открывается «рот» — две дуги зубов, как если смотреть пациенту в рот. Врач нажимает на зубы → выбирает услугу → строка попадает в этап: цена × количество зубов. Каждая услуга оставляет на зубе свою метку: пломба — зелёный квадрат, каналы — фиолетовая точка, коронка — жёлтая шапочка, удаление — красный крест. Готовый план — кнопка «Скачать PDF», бланк как на вашем фото.</p>
+<p class="lead">Этап = один визит в календаре (кнопка «Записать этап» — как сейчас). Внутри этапа может быть несколько услуг.</p>
+
+<div class="row">
+  <!-- 1. ФИО -->
+  <div>
+    <div class="cap">1. Новый план: пациент</div>
+    <div class="phone">
+      <div class="scroll">
+        <div class="bar"><h2 style="font-size:24px">Планы</h2></div>
+      </div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <div class="grip"></div>
+        <h3>Новый план лечения</h3>
+        <div class="sub">Шаг 1 из 2: пациент. Дальше — зубы.</div>
+        <div class="field">Фамилия<div>Орлова</div></div>
+        <div class="g2">
+          <div class="field">Имя<div>Марина</div></div>
+          <div class="field">Отчество<div class="ph">необязательно</div></div>
+        </div>
+        <div class="field">Телефон<div>+7 900 123-45-67</div></div>
+        <div class="sub" style="margin-top:10px">Имя нужно для обращения в PDF: «Уважаемая Марина».</div>
+        <div class="acts"><button class="btn">Отмена</button><button class="btn p">Дальше: зубы →</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Выбор зубов -->
+  <div>
+    <div class="cap">2. Этап 1: нажимаем на зубы</div>
+    <div class="phone">
+      <div class="scroll">
+        <div class="bar"><div class="back">‹</div><h2>Орлова М.</h2></div>
+        <div class="chips"><span class="chip on">Этап 1</span><span class="chip">Этап 2</span><span class="chip add">+ этап</span></div>
+        <div class="mouth"><svg id="arch-pick" width="343" height="400"></svg></div>
+        <div class="chips" style="justify-content:center"><span class="chip">весь рот</span><span class="chip">верхняя</span><span class="chip">нижняя</span><span class="chip">молочные</span></div>
+      </div>
+      <div class="tray">
+        <div class="t">Выбрано 4 зуба<br><b>16, 26, 27, 36</b></div>
+        <button class="btn p sm" style="min-height:44px">Услуга →</button>
+      </div>
+      <div class="tabs"><div class="tab"><b></b>День</div><div class="tab"><b></b>Смены</div><div class="tab on"><b></b>Планы</div><div class="tab"><b></b>Итоги</div><div class="tab"><b></b>Услуги</div><div class="tab"><b></b>Настройки</div></div>
+    </div>
+    <p class="note">Синие — выбранные сейчас. Фиолетовая точка на 46 — уже добавленные каналы. Нажатие ещё раз снимает выбор. «Молочные» переключает схему на зубы 51–85.</p>
+  </div>
+
+  <!-- 3. Услуга -->
+  <div>
+    <div class="cap">3. Какую услугу на эти зубы</div>
+    <div class="phone">
+      <div class="scroll">
+        <div class="bar"><div class="back">‹</div><h2>Орлова М.</h2></div>
+        <div class="mouth"><svg id="arch-dim" width="343" height="400"></svg></div>
+      </div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <div class="grip"></div>
+        <h3>Зубы 16, 26, 27, 36</h3>
+        <div class="field"><div>🔍 кари</div></div>
+        <div style="margin-top:8px">
+          <div class="svc on"><span>Лечение кариеса, пломба</span><span>7 000 ₽</span></div>
+          <div class="svc"><span>Временная пломба</span><span>500 ₽</span></div>
+          <div class="svc"><span>Художественная реставрация</span><span>11 000 ₽</span></div>
+        </div>
+        <div class="calc">
+          <div><div class="sub">Цена × зубов</div><b>7 000 ₽ × 4</b></div>
+          <div class="stepper"><i>−</i>4<i>+</i></div>
+          <b style="font-family:Unbounded;font-size:18px">28 000 ₽</b>
+        </div>
+        <div class="sub" style="margin-top:8px">Цену для этого пациента можно поправить. Количество — по числу зубов, для каналов можно поставить больше.</div>
+        <div class="acts"><button class="btn">Отмена</button><button class="btn p">В этап 1</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Готовый план -->
+  <div>
+    <div class="cap">4. Готовый план</div>
+    <div class="phone">
+      <div class="scroll">
+        <div class="bar"><div class="back">‹</div><h2>Орлова М.</h2><button class="btn sm">Изменить</button></div>
+        <div class="mouth" style="padding:0"><svg id="arch-done" width="343" height="250" viewBox="-60 0 463 400"></svg>
+          <div class="legend"><span><i style="background:var(--m-fill)"></i>пломба</span><span><i style="background:var(--m-canal);border-radius:50%"></i>каналы</span><span><i style="background:var(--m-crown)"></i>коронка</span><span><b style="color:var(--m-out)">✕</b>удаление</span></div>
+        </div>
+        <div class="card">
+          <div class="stage-h"><b>Этап 1</b><b class="sum">43 000 ₽</b></div>
+          <div class="li"><i class="dot" style="background:var(--m-fill)"></i><div>Лечение кариеса, пломба<div class="teeth">16, 26, 27, 36</div></div><div class="sum">28 000 ₽<small>7 000 × 4</small></div></div>
+          <div class="li"><i class="dot" style="background:var(--m-canal);border-radius:50%"></i><div>Лечение одного канала<div class="teeth">46</div></div><div class="sum">15 000 ₽<small>5 000 × 3</small></div></div>
+          <div style="margin-top:8px"><span class="chip" style="background:#e6e9ff;color:var(--accent);box-shadow:none">записан: 18 декабря, 10:00 ›</span></div>
+        </div>
+        <div class="card">
+          <div class="stage-h"><b>Этап 2</b><b>7 000 ₽</b></div>
+          <div class="li"><i class="dot" style="background:#ccc"></i><div>Профессиональная гигиена<div class="teeth">весь рот</div></div><div class="sum">7 000 ₽<small>7 000 × 1</small></div></div>
+        </div>
+      </div>
+      <button class="btn p pdfbtn" style="min-height:54px;font-size:17px">⤓ Скачать PDF · 90 000 ₽</button>
+      <div class="tabs"><div class="tab"><b></b>День</div><div class="tab"><b></b>Смены</div><div class="tab on"><b></b>Планы</div><div class="tab"><b></b>Итоги</div><div class="tab"><b></b>Услуги</div><div class="tab"><b></b>Настройки</div></div>
+    </div>
+    <p class="note">«Скачать PDF» на iPhone открывает меню «Поделиться»: сохранить в «Файлы», отправить в WhatsApp или Telegram, распечатать. Файл собирается на телефоне, без интернета.</p>
+  </div>
+</div>
+
+<div class="row">
+  <div>
+    <div class="cap">5. PDF для пациента (лист A4)</div>
+    <div class="a4">
+      <h1>План лечения</h1>
+      <div class="pat"><span>Пациент: <b>Орлова М.</b></span><span>16.12.2026</span></div>
+      <div class="greet">Уважаемая Марина,<br>представляем вашему вниманию план лечения ваших зубов:</div>
+      <svg id="chart" width="666" height="250" style="display:block;margin:10px auto 0"></svg>
+      <div class="lg"><span><svg width="10" height="10"><rect width="10" height="10" fill="#20a35a"/></svg>лечение</span><span><svg width="10" height="10"><circle cx="5" cy="5" r="5" fill="#8b3fd9"/></svg>каналы</span><span><svg width="12" height="10"><rect width="12" height="6" rx="2" fill="#e0a100"/></svg>коронка</span><span><b style="color:#e0262b">✕</b>удаление</span></div>
+
+      <div class="st"><span>1 этап</span><span>43 000 ₽</span></div>
+      <table><tr><th style="width:28px">№</th><th>Услуга</th><th class="r">Цена за ед.</th><th class="c">Кол-во</th><th class="r">Всего</th></tr>
+        <tr><td>1</td><td>Лечение кариеса, пломба<div class="teeth">16, 26, 27, 36</div></td><td class="r">7 000</td><td class="c">4</td><td class="r">28 000</td></tr>
+        <tr><td>2</td><td>Лечение одного канала<div class="teeth">46</div></td><td class="r">5 000</td><td class="c">3</td><td class="r">15 000</td></tr></table>
+      <div class="st"><span>2 этап</span><span>7 000 ₽</span></div>
+      <table><tr><th style="width:28px">№</th><th>Услуга</th><th class="r">Цена за ед.</th><th class="c">Кол-во</th><th class="r">Всего</th></tr>
+        <tr><td>1</td><td>Профессиональная гигиена<div class="teeth">весь рот</div></td><td class="r">7 000</td><td class="c">1</td><td class="r">7 000</td></tr></table>
+      <div class="st"><span>3 этап</span><span>40 000 ₽</span></div>
+      <table><tr><th style="width:28px">№</th><th>Услуга</th><th class="r">Цена за ед.</th><th class="c">Кол-во</th><th class="r">Всего</th></tr>
+        <tr><td>1</td><td>Удаление зуба мудрости, простое<div class="teeth">38</div></td><td class="r">10 000</td><td class="c">1</td><td class="r">10 000</td></tr>
+        <tr><td>2</td><td>Коронка из циркония<div class="teeth">46</div></td><td class="r">30 000</td><td class="c">1</td><td class="r">30 000</td></tr></table>
+
+      <div class="total"><span>ИТОГО ПО ПРАЙСУ</span><span>90 000 ₽</span></div>
+      <div class="consent">
+        <p>После обследования и беседы с врачом мне понятен план, объём лечения, возможные осложнения на этапах лечения и с их учётом изменения плана лечения, этапов лечения, необходимость возможного дополнительного обследования, изменения сроков лечения, дополнительной оплаты. Я получил(а) ответы на все мои вопросы и доверяю квалификации врача.</p>
+        <p>На лечение согласен(на).<br>С условиями оплаты согласен(на).</p>
+        <p>Оплата лечения пациентом происходит по прейскуранту клиники на день оказания услуг.</p>
+      </div>
+      <div class="sign"><div>Пациент: подпись, расшифровка</div><div>Врач: подпись</div></div>
+    </div>
+  </div>
+  <div class="note" style="max-width:420px;margin-top:30px">
+    <p><b>Отличия от вашего бланка:</b></p>
+    <p style="margin-top:8px">• Метки на схеме разного цвета по виду работы (на фото только зелёные квадраты и красный крест) и подпись к ним под схемой.</p>
+    <p style="margin-top:8px">• Дата плана справа от имени и строки для подписи пациента и врача внизу.</p>
+    <p style="margin-top:8px">• Текст согласия — слово в слово с фото. Его можно будет поменять в «Настройках».</p>
+    <p style="margin-top:8px">• Если план длинный, PDF сам продолжится на второй странице.</p>
+  </div>
+</div>
+
+<script>
+// ---------- Данные макета ----------
+const MARKS = {
+  16:'fill', 26:'fill', 27:'fill', 36:'fill', 46:['canal','crown'], 38:'out',
+};
+const COL = { fill:'#20a35a', canal:'#8b3fd9', crown:'#e0a100', out:'#e0262b' };
+const UP = [18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28];
+const LOW = [48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38];
+const kind = (n) => { const d = n % 10; return d >= 6 ? 'molar' : d >= 4 ? 'pre' : d === 3 ? 'canine' : d === 2 ? 'lat' : 'cen'; };
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+
+// ---------- «Рот» в приложении: две дуги ----------
+const SIZE = { molar:[33,29], pre:[25,25], canine:[24,24], lat:[22,19], cen:[25,20] };
+function drawArch(svg, { selected = [], marks = {}, dim = false }) {
+  const W = +svg.getAttribute('width'), cx = 171.5, a = 142, b = 166;
+  const rows = [{ teeth: UP, cy: 190, dir: -1 }, { teeth: LOW, cy: 206, dir: 1 }];
+  for (const { teeth, cy, dir } of rows) {
+    // точки дуги и длина
+    const N = 600, pts = [], cum = [0];
+    for (let i = 0; i <= N; i++) { const t = Math.PI - (Math.PI * i) / N; pts.push([cx + a * Math.cos(t), cy + dir * b * Math.sin(t), t]); if (i) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); }
+    const total = cum[N], gap = 1.6;
+    const widths = teeth.map((n) => SIZE[kind(n)][0]);
+    const need = widths.reduce((s, w) => s + w, 0) + gap * (teeth.length - 1);
+    let s = (total - need) / 2;
+    teeth.forEach((n, i) => {
+      const w = widths[i], d = SIZE[kind(n)][1];
+      const mid = s + w / 2; s += w + gap;
+      let j = cum.findIndex((c) => c >= mid); const [x, y, t] = pts[j];
+      const ang = (Math.atan2(-dir * b * Math.cos(t), a * Math.sin(t)) * 180) / Math.PI;
+      const g = el('g', { transform: `translate(${x},${y}) rotate(${ang})` }, svg);
+      const sel = selected.includes(n);
+      const r = kind(n) === 'molar' ? 9 : kind(n) === 'pre' ? 8 : 7;
+      el('rect', { x: -w / 2, y: -d / 2, width: w, height: d, rx: r, fill: sel ? '#2337ff' : '#fffdfb', stroke: sel ? '#2337ff' : '#d9b8b3', 'stroke-width': 1.5, opacity: dim && !sel ? 0.55 : 1 }, g);
+      if (kind(n) === 'molar' || kind(n) === 'pre') el('path', { d: `M${-w / 2 + 6},0 H${w / 2 - 6}`, stroke: sel ? 'rgba(255,255,255,.5)' : '#eedad6', 'stroke-width': 1.5 }, g);
+      const m = [].concat(marks[n] || []);
+      m.forEach((k, idx) => {
+        const ox = m.length > 1 ? (idx ? 5 : -5) : 0;
+        if (k === 'fill') el('rect', { x: ox - 4.5, y: -4.5, width: 9, height: 9, rx: 2, fill: COL.fill }, g);
+        if (k === 'canal') el('circle', { cx: ox, cy: 0, r: 4.5, fill: COL.canal }, g);
+        if (k === 'crown') el('rect', { x: -w / 2 + 1, y: -d / 2 + 1, width: w - 2, height: d - 2, rx: r, fill: 'none', stroke: COL.crown, 'stroke-width': 3 }, g);
+        if (k === 'out') { el('path', { d: 'M-7,-7 L7,7 M7,-7 L-7,7', stroke: COL.out, 'stroke-width': 3, 'stroke-linecap': 'round' }, g); }
+      });
+      // номер снаружи дуги
+      const nx = x + Math.cos(t) * 20 * (1), ny = y + dir * Math.sin(t) * 22;
+      const txt = el('text', { x: nx, y: ny + 3.5, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': sel ? 800 : 600, fill: sel ? '#2337ff' : '#9a7a80', 'font-family': 'Onest' }, svg);
+      txt.textContent = n;
+    });
+  }
+  // подписи в середине
+  const c1 = el('text', { x: cx, y: 178, 'text-anchor': 'middle', 'font-size': 12, fill: '#9a7a80', 'font-family': 'Onest', 'font-weight': 600 }, svg); c1.textContent = 'верхняя';
+  const c2 = el('text', { x: cx, y: 228, 'text-anchor': 'middle', 'font-size': 12, fill: '#9a7a80', 'font-family': 'Onest', 'font-weight': 600 }, svg); c2.textContent = 'нижняя';
+  el('path', { d: `M${cx - 60},${198} H${cx + 60}`, stroke: '#e9b6ae', 'stroke-dasharray': '3 4' }, svg);
+  const r1 = el('text', { x: 14, y: 202, 'font-size': 11, fill: '#b48c92', 'font-family': 'Onest' }, svg); r1.textContent = 'П';
+  const r2 = el('text', { x: W - 22, y: 202, 'font-size': 11, fill: '#b48c92', 'font-family': 'Onest' }, svg); r2.textContent = 'Л';
+}
+drawArch(document.getElementById('arch-pick'), { selected: [16, 26, 27, 36], marks: { 46: 'canal' } });
+drawArch(document.getElementById('arch-dim'), { selected: [16, 26, 27, 36], marks: { 46: 'canal' }, dim: true });
+drawArch(document.getElementById('arch-done'), { marks: MARKS });
+
+// ---------- Схема для PDF: зубы сбоку, как на бланке ----------
+function toothPath(k, w, h) {
+  const P = (x, y) => `${(x * w).toFixed(1)},${(y * h).toFixed(1)}`;
+  if (k === 'molar') return `M${P(.12,.6)} L${P(.14,.12)} Q${P(.22,0)} ${P(.3,.12)} L${P(.42,.44)} Q${P(.5,.38)} ${P(.58,.44)} L${P(.7,.12)} Q${P(.78,0)} ${P(.86,.12)} L${P(.88,.6)} Q${P(.98,.72)} ${P(.93,.93)} Q${P(.82,1.02)} ${P(.68,.95)} Q${P(.5,1.03)} ${P(.32,.95)} Q${P(.18,1.02)} ${P(.07,.93)} Q${P(.02,.72)} ${P(.12,.6)} Z`;
+  if (k === 'pre') return `M${P(.2,.6)} C${P(.2,.3)} ${P(.4,.02)} ${P(.5,0)} C${P(.6,.02)} ${P(.8,.3)} ${P(.8,.6)} Q${P(.94,.72)} ${P(.88,.92)} Q${P(.75,1.02)} ${P(.5,.94)} Q${P(.25,1.02)} ${P(.12,.92)} Q${P(.06,.72)} ${P(.2,.6)} Z`;
+  if (k === 'canine') return `M${P(.2,.58)} C${P(.18,.25)} ${P(.4,0)} ${P(.5,0)} C${P(.6,0)} ${P(.82,.25)} ${P(.8,.58)} Q${P(.92,.78)} ${P(.5,1)} Q${P(.08,.78)} ${P(.2,.58)} Z`;
+  return `M${P(.22,.58)} C${P(.22,.28)} ${P(.42,.03)} ${P(.5,.02)} C${P(.58,.03)} ${P(.78,.28)} ${P(.78,.58)} L${P(.84,.92)} Q${P(.84,1)} ${P(.76,1)} L${P(.24,1)} Q${P(.16,1)} ${P(.16,.92)} Z`;
+}
+const PW = { molar: 44, pre: 36, canine: 36, lat: 33, cen: 35 };
+function drawChart(svg) {
+  const H = 92, gap = 4;
+  const rows = [{ teeth: UP, y: 22, flip: false }, { teeth: LOW, y: 132, flip: true }];
+  for (const { teeth, y, flip } of rows) {
+    const need = teeth.reduce((s, n) => s + PW[kind(n)], 0) + gap * 15;
+    let x = (666 - need) / 2;
+    for (const n of teeth) {
+      const w = PW[kind(n)], k = kind(n);
+      const g = el('g', { transform: flip ? `translate(${x},${y + H}) scale(1,-1)` : `translate(${x},${y})` }, svg);
+      el('path', { d: toothPath(k, w, H), fill: '#fff', stroke: '#222', 'stroke-width': 1.3, 'stroke-linejoin': 'round' }, g);
+      const crownY = flip ? y + H * 0.2 : y + H * 0.8, cxm = x + w / 2;
+      for (const m of [].concat(MARKS[n] || [])) {
+        if (m === 'fill') el('rect', { x: cxm - 6, y: crownY - 6, width: 12, height: 12, fill: COL.fill }, svg);
+        if (m === 'canal') el('path', { d: flip ? `M${cxm},${y + H * 0.42} V${y + H * 0.92}` : `M${cxm},${y + H * 0.08} V${y + H * 0.58}`, stroke: COL.canal, 'stroke-width': 4, 'stroke-linecap': 'round' }, svg);
+        if (m === 'crown') el('path', { d: flip ? `M${x + 3},${y + H * 0.42} Q${cxm},${y + H * 0.32} ${x + w - 3},${y + H * 0.42}` : `M${x + 3},${y + H * 0.6} Q${cxm},${y + H * 0.7} ${x + w - 3},${y + H * 0.6}`, stroke: COL.crown, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' }, svg);
+        if (m === 'out') el('path', { d: `M${x + 4},${y + 14} L${x + w - 4},${y + H - 14} M${x + w - 4},${y + 14} L${x + 4},${y + H - 14}`, stroke: COL.out, 'stroke-width': 2.5 }, svg);
+      }
+      const t = el('text', { x: cxm, y: flip ? y + H + 16 : y - 6, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, 'font-family': 'Onest', fill: '#222' }, svg);
+      t.textContent = n;
+      x += w + gap;
+    }
+  }
+  el('path', { d: 'M333,10 V245', stroke: '#bbb', 'stroke-dasharray': '3 4' }, svg);
+}
+drawChart(document.getElementById('chart'));
+</script>
+</body>
+</html>

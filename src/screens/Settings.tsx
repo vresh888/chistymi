@@ -9,6 +9,7 @@ import { IconPlus, IconRight } from '../ui/icons';
 import { MoneyInput } from '../ui/MoneyInput';
 import { daysSinceBackup, exportBackup, needsBackup, readBackup } from '../storage/backup';
 import { loadMeta } from '../storage/db';
+import { DEFAULT_CONSENT } from '../app/planPdf';
 import { Sheet } from '../ui/Sheet';
 
 function lastBackupText(at: string | undefined): string {
@@ -167,6 +168,56 @@ function ExpenseSheet({
   );
 }
 
+function ConsentSection() {
+  const d = data.value!;
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const custom = !!d.settings.planConsent?.trim();
+  return (
+    <section class="panel" aria-labelledby="consent-title" style={{ marginBottom: 14 }}>
+      <h2 id="consent-title">PDF плана лечения</h2>
+      <button
+        type="button"
+        class="set-row"
+        onClick={() => {
+          setText(d.settings.planConsent?.trim() || DEFAULT_CONSENT);
+          setOpen(true);
+        }}
+      >
+        <span class="set-main">
+          <span>Текст согласия внизу листа</span>
+          <span class="hint">{custom ? 'Свой текст' : 'Как на бумажном бланке'}</span>
+        </span>
+        <span class="dim" aria-hidden="true"><IconRight /></span>
+      </button>
+      {open && (
+        <Sheet
+          title="Текст согласия"
+          subtitle="Печатается в PDF после итоговой суммы. Пустая строка — новый абзац."
+          confirmLabel="Сохранить"
+          onClose={() => setOpen(false)}
+          onConfirm={() => {
+            const next = structuredClone(d);
+            const t = text.trim();
+            if (t && t !== DEFAULT_CONSENT) next.settings.planConsent = t;
+            else delete next.settings.planConsent;
+            commit(next, 'Текст согласия сохранён');
+            setOpen(false);
+          }}
+        >
+          <label class="field" for="consent-text">
+            Текст
+            <textarea id="consent-text" rows={10} value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
+          </label>
+          <button type="button" class="link-btn" onClick={() => setText(DEFAULT_CONSENT)}>
+            Вернуть текст как на бланке
+          </button>
+        </Sheet>
+      )}
+    </section>
+  );
+}
+
 export function SettingsScreen() {
   const d = data.value!;
   const fileRef = useRef<HTMLInputElement>(null);
@@ -202,6 +253,7 @@ export function SettingsScreen() {
       </div>
 
       <CostsSection />
+      <ConsentSection />
 
       <section class={'notice' + (overdue ? ' notice-warn' : '')} aria-labelledby="backup-title">
         <h2 id="backup-title" style={{ fontSize: 17 }}>Резервная копия</h2>
