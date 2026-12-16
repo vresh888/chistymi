@@ -27,6 +27,9 @@ import { IconLeft, IconPlus } from '../ui/icons';
 import { MoneyInput } from '../ui/MoneyInput';
 import { Sheet } from '../ui/Sheet';
 
+/** План, который только что создали: у него сразу открывается окно первого этапа. */
+let addStepOnOpen: string | null = null;
+
 const serviceName = (d: AppData, id: string) => d.services.find((s) => s.id === id)?.name ?? 'Услуга удалена';
 const when = (date: string, time: string) => shortDate(date) + ', ' + time;
 
@@ -92,6 +95,7 @@ function PlanList({ d }: { d: AppData }) {
             const r = addPlan(d, input, todayIso());
             commit(r.data, 'План создан: ' + input.patient.trim());
             setCreating(false);
+            addStepOnOpen = r.id;
             openPlanId.value = r.id;
           }}
         />
@@ -110,7 +114,11 @@ type SheetState =
   | null;
 
 function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
-  const [sheet, setSheet] = useState<SheetState>(null);
+  const [sheet, setSheet] = useState<SheetState>(() => {
+    if (addStepOnOpen !== plan.id) return null;
+    addStepOnOpen = null;
+    return { kind: 'step' };
+  });
   const sum = planSummary(d, plan);
   const close = () => setSheet(null);
   const firstUnbooked = plan.steps.find((s) => stepState(d, s.id).kind === 'none')?.id;
@@ -141,11 +149,18 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
         <h2>Этапы: {plan.steps.length}</h2>
         <button type="button" class="btn btn-primary" onClick={() => setSheet({ kind: 'step' })}>
           <IconPlus />
-          Этап
+          Добавить этап
         </button>
       </div>
 
-      {plan.steps.length === 0 && <p class="empty">Добавьте этапы лечения: услугу, зуб и цену.</p>}
+      {plan.steps.length === 0 && (
+        <div class="empty">
+          <p>Этапов пока нет. Каждый этап — это услуга, зуб и цена.</p>
+          <button type="button" class="btn btn-primary btn-wide" style={{ marginTop: 12 }} onClick={() => setSheet({ kind: 'step' })}>
+            Выбрать услугу и зуб
+          </button>
+        </div>
+      )}
 
       <div class="list">
         {plan.steps.map((s, i) => {
@@ -256,7 +271,8 @@ function PatientSheet({
   return (
     <Sheet
       title={plan ? 'Пациент' : 'Новый план лечения'}
-      confirmLabel={plan ? 'Сохранить' : 'Создать'}
+      {...(plan ? {} : { subtitle: 'Шаг 1 из 2: пациент. Дальше — услуги и зубы.' })}
+      confirmLabel={plan ? 'Сохранить' : 'Дальше'}
       confirmDisabled={!patient.trim()}
       focusFirstField={!plan}
       onClose={onClose}
@@ -328,7 +344,8 @@ function StepSheet({
 
   return (
     <Sheet
-      title={step ? 'Этап ' + (index + 1) : 'Новый этап'}
+      title={step ? 'Этап ' + (index + 1) : 'Этап ' + (plan.steps.length + 1) + ': услуга и зуб'}
+      subtitle={plan.patient}
       confirmLabel={step ? 'Сохранить' : 'Добавить'}
       confirmDisabled={!check.ok || !svcOk}
       onClose={onClose}
