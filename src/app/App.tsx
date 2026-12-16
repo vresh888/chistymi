@@ -6,6 +6,7 @@ import { ShiftsScreen } from '../screens/Shifts';
 import { SummaryScreen } from '../screens/Summary';
 import { needsBackup } from '../storage/backup';
 import { PlansScreen } from '../screens/Plans';
+import { PatientsScreen } from '../screens/Patients';
 import { IconDay, IconPlans, IconServices, IconSettings, IconShifts, IconSummary } from '../ui/icons';
 import { Toast } from '../ui/Toast';
 import { openPlanId, tab, type Tab } from './nav';
@@ -43,6 +44,7 @@ export function App() {
         {current === 'summary' && <SummaryScreen />}
         {current === 'services' && <ServicesScreen />}
         {current === 'settings' && <SettingsScreen />}
+        {current === 'patients' && <PatientsScreen />}
       </main>
       <nav class="tabs" aria-label="Разделы">
         <div class="tabs-inner">

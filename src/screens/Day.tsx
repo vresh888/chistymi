@@ -16,7 +16,8 @@ import {
   toggleShift,
   whatsappUrl,
 } from '../app/actions';
-import { dayDate, goToPlan, tab } from '../app/nav';
+import { dayDate, goToPatient, goToPlan, tab, visitDraft } from '../app/nav';
+import { patientOfAppointment } from '../app/patients';
 import { planOfAppointment } from '../app/plans';
 import { dayTitle, longDate, shortDate, todayIso, weekdayShort, whenPhrase } from '../app/dates';
 import { commit, data, replaceAll, showToast } from '../app/store';
@@ -47,7 +48,13 @@ export function DayScreen() {
   const date = currentDate.value;
   const today = todayIso();
   const [heroOpen, setHeroOpen] = useState(false);
-  const [sheet, setSheet] = useState<SheetState>(null);
+  // «Записать» из карточки пациента: сразу открыть новую запись с его именем и телефоном.
+  const [draft] = useState(() => {
+    const v = visitDraft.value;
+    visitDraft.value = null;
+    return v;
+  });
+  const [sheet, setSheet] = useState<SheetState>(draft && d.services.length ? { kind: 'new' } : null);
 
   const r = day(d, date);
   const list = d.appointments.filter((a) => a.date === date).sort((a, b) => a.time.localeCompare(b.time));
@@ -139,12 +146,17 @@ export function DayScreen() {
 
       <div class="section-head">
         <h2>Записи: {active.length}</h2>
-        {d.services.length > 0 && (
-          <button type="button" class="btn btn-primary" onClick={() => setSheet({ kind: 'new' })}>
-            <IconPlus />
-            Записать
+        <div class="head-btns">
+          <button type="button" class="btn" onClick={() => goToPatient(null)}>
+            Пациенты
           </button>
-        )}
+          {d.services.length > 0 && (
+            <button type="button" class="btn btn-primary" onClick={() => setSheet({ kind: 'new' })}>
+              <IconPlus />
+              Записать
+            </button>
+          )}
+        </div>
       </div>
 
       {d.services.length === 0 ? (
@@ -172,6 +184,7 @@ export function DayScreen() {
               onConfirm={() => setSheet({ kind: 'confirm', id: a.id })}
               onMove={() => setSheet({ kind: 'move', id: a.id })}
               onRemind={() => remind(a)}
+              onPatient={() => goToPatient(patientOfAppointment(d, a, today)?.key ?? null)}
             />
           ))}
         </div>
@@ -218,6 +231,7 @@ export function DayScreen() {
         <AppointmentForm
           d={d}
           a={sel}
+          {...(sheet?.kind === 'new' && draft ? { draft } : {})}
           date={date < today ? today : date}
           today={today}
           onClose={close}
@@ -244,9 +258,10 @@ interface CardProps {
   onConfirm: () => void;
   onMove: () => void;
   onRemind: () => void;
+  onPatient: () => void;
 }
 
-function AppointmentCard({ a, service, plan, isNext, onOpen, onAccept, onConfirm, onMove, onRemind }: CardProps) {
+function AppointmentCard({ a, service, plan, isNext, onOpen, onAccept, onConfirm, onMove, onRemind, onPatient }: CardProps) {
   const isOpen = a.status === 'wait' || a.status === 'ok';
   const cls = ['card', isNext && 'next', a.status === 'done' && 'past', a.status === 'no' && 'cancelled'].filter(Boolean).join(' ');
   let status = STATUS[a.status];
@@ -268,6 +283,9 @@ function AppointmentCard({ a, service, plan, isNext, onOpen, onAccept, onConfirm
             {service} · {a.minutes} мин{a.comment ? ' · ' + a.comment : ''}
           </span>
           <span class={'status status-' + a.status} style={{ display: 'block' }}>{status}</span>
+        </button>
+        <button type="button" class="plan-link" onClick={onPatient}>
+          Карточка пациента ›
         </button>
         {plan && (
           <button type="button" class="plan-link" onClick={() => goToPlan(plan.plan.id)}>
@@ -396,6 +414,7 @@ function MoveSheet({
 function AppointmentForm({
   d,
   a,
+  draft,
   date,
   today,
   onClose,
@@ -403,14 +422,15 @@ function AppointmentForm({
 }: {
   d: AppData;
   a?: Appointment | undefined;
+  draft?: { patient: string; phone?: string };
   date: string;
   today: string;
   onClose: () => void;
   onSave: (next: AppData, message: string, goTo?: string) => void;
 }) {
   const first = d.services[0]!;
-  const [patient, setPatient] = useState(a?.patient ?? '');
-  const [phone, setPhone] = useState(a?.phone ?? '');
+  const [patient, setPatient] = useState(a?.patient ?? draft?.patient ?? '');
+  const [phone, setPhone] = useState(a?.phone ?? draft?.phone ?? '');
   const [serviceId, setServiceId] = useState(a?.serviceId ?? first.id);
   const [nd, setNd] = useState(a?.date ?? date);
   const [nt, setNt] = useState(a?.time ?? '10:00');

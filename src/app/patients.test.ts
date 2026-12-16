@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import type { AppData } from '../calc/types';
+import { emptyData } from '../storage/validate';
+import { acceptVisit, addAppointment, cancelVisit } from './actions';
+import { editPatient, findPatient, matchesQuery, nameKey, normPhone, patientOfAppointment, patientOfPlan, patients, splitName } from './patients';
+import { addItem, addPlan, bookStep } from './plans';
+
+const TODAY = '2026-12-16';
+
+// Вымышленные пациенты.
+function base(): AppData {
+  const d = emptyData();
+  d.services = [
+    { id: 'caries', name: 'Лечение кариеса, пломба', price: 7000, cost: 800, minutes: 60 },
+    { id: 'cons', name: 'Консультация', price: 1000, cost: 0, minutes: 30 },
+  ];
+  return d;
+}
+
+function visit(d: AppData, patient: string, phone: string | undefined, date: string, serviceId = 'caries') {
+  return addAppointment(d, { patient, ...(phone ? { phone } : {}), serviceId, date, time: '10:00' });
+}
+
+describe('кто один и тот же человек', () => {
+  it('телефон в любом виде', () => {
+    expect(normPhone('+7 (900) 123-45-67')).toBe('9001234567');
+    expect(normPhone('8 900 123 45 67')).toBe('9001234567');
+    expect(normPhone('123')).toBe('');
+    expect(nameKey('Орлова  Марина')).toBe(nameKey('марина орлова'));
+  });
+
+  it('карточка появляется сама при записи; записи с одним телефоном — один пациент', () => {
+    let d = base();
+    d = visit(d, 'Орлова Марина', '+7 900 123-45-67', '2026-12-02', 'cons').data;
+    const r = visit(d, 'Марина О.', '8 900 123 45 67', '2026-12-16');
+    d = acceptVisit(r.data, r.id, { paid: 5000, cost: 800 }).data;
+    d = visit(d, 'Игорь М.', undefined, '2026-12-20').data;
+    const list = patients(d, TODAY);
+    expect(list).toHaveLength(2);
+    const orlova = list.find((p) => p.key === 'p:9001234567')!;
+    expect(orlova.visits).toHaveLength(2);
+    expect(orlova).toMatchObject({ name: 'Марина О.', done: 1, paid: 5000, debt: 2000, since: '2026-12-02' });
+    expect(orlova.visits[0]!.date).toBe('2026-12-16'); // новые сверху
+    // У кого скоро визит — наверху.
+    expect(list[0]!.name).toBe('Игорь М.');
+    expect(list[0]!.next?.date).toBe('2026-12-20');
+  });
+
+  it('записи без телефона с тем же именем — один пациент', () => {
+    let d = base();
+    d = visit(d, 'Игорь М.', undefined, '2026-12-01').data;
+    d = visit(d, 'игорь м', undefined, '2026-12-05').data;
+    expect(patients(d, TODAY)).toHaveLength(1);
+  });
+
+  it('план по фамилии без телефона присоединяется к пациенту из записей, имя берётся из плана', () => {
+    let d = base();
+    d = visit(d, 'Орлова М.', undefined, '2026-12-02', 'cons').data;
+    d = addPlan(d, { lastName: 'Орлова', firstName: 'Марина', middleName: 'Ивановна' }, TODAY).data;
+    const list = patients(d, TODAY);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.plans).toHaveLength(1);
+    expect(list[0]!.name).toBe('Орлова Марина Ивановна');
+    expect(patientOfPlan(d, d.plans[0]!, TODAY)?.key).toBe(list[0]!.key);
+  });
+
+  it('другая фамилия или другая буква имени — разные люди', () => {
+    let d = base();
+    d = visit(d, 'Орлова М.', undefined, '2026-12-02').data;
+    d = addPlan(d, { lastName: 'Орлова', firstName: 'Нина' }, TODAY).data;
+    d = addPlan(d, { lastName: 'Носова', firstName: 'Марина' }, TODAY).data;
+    expect(patients(d, TODAY)).toHaveLength(3);
+  });
+
+  it('план без записей — своя карточка; запись этапа плана попадает в неё же', () => {
+    let d = base();
+    const p = addPlan(d, { lastName: 'Носов', firstName: 'Павел', phone: '+7 911 000-00-02' }, TODAY);
+    d = addItem(p.data, p.id, p.stepId, { serviceId: 'caries', teeth: '36', price: 7000, qty: 1 }).data;
+    expect(patients(d, TODAY)).toHaveLength(1);
+    const r = bookStep(d, p.id, p.stepId, '2026-12-18', '12:00');
+    const list = patients(r.data, TODAY);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ key: 'p:9110000002', name: 'Носов Павел' });
+    expect(list[0]!.next?.date).toBe('2026-12-18');
+    expect(patientOfAppointment(r.data, r.data.appointments[0]!, TODAY)?.key).toBe('p:9110000002');
+  });
+
+  it('отменённый визит — в истории, но не «следующий»', () => {
+    let d = base();
+    const r = visit(d, 'Игорь М.', '+7 911 222-33-44', '2026-12-20');
+    d = cancelVisit(r.data, r.id);
+    const p = patients(d, TODAY)[0]!;
+    expect(p.visits).toHaveLength(1);
+    expect(p.next).toBeUndefined();
+  });
+});
+
+describe('поиск и правка', () => {
+  it('поиск по слову имени и по цифрам телефона', () => {
+    let d = base();
+    d = visit(d, 'Орлова Марина', '+7 900 123-45-67', '2026-12-02').data;
+    const p = patients(d, TODAY)[0]!;
+    expect(matchesQuery(p, 'орл')).toBe(true);
+    expect(matchesQuery(p, 'марина орл')).toBe(true);
+    expect(matchesQuery(p, '4567')).toBe(true);
+    expect(matchesQuery(p, '8 900 123')).toBe(true);
+    expect(matchesQuery(p, 'игорь')).toBe(false);
+  });
+
+  it('правка имени и телефона меняет все записи и телефон плана; одинаковый телефон соединяет карточки', () => {
+    let d = base();
+    d = visit(d, 'Игорь М.', undefined, '2026-12-01').data;
+    d = visit(d, 'Игорь Мельников', '+7 911 222-33-44', '2026-12-05').data;
+    expect(patients(d, TODAY)).toHaveLength(2);
+    const r = editPatient(d, 'n:' + nameKey('Игорь М.'), { name: 'Игорь Мельников', phone: '+7 911 222-33-44' }, TODAY);
+    const list = patients(r.data, TODAY);
+    expect(list).toHaveLength(1);
+    expect(r.key).toBe('p:9112223344');
+    expect(findPatient(r.data, r.key, TODAY)?.visits).toHaveLength(2);
+  });
+
+  it('ФИО для нового плана', () => {
+    expect(splitName('Орлова Марина')).toEqual({ lastName: 'Орлова', firstName: 'Марина', middleName: '' });
+    expect(splitName('Игорь М.')).toEqual({ lastName: 'Игорь М.', firstName: '', middleName: '' });
+  });
+});

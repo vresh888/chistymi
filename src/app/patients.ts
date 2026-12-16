@@ -1,0 +1,220 @@
+// Карточки пациентов. Отдельно не хранятся — собираются из записей и планов,
+// поэтому появляются сами при первой записи и всегда совпадают с календарём и планом.
+//
+// Один человек — это записи с одним телефоном. Записи без телефона и планы
+// присоединяются по имени: «Орлова М.» = «Орлова Марина» = план «Орлова Марина Ивановна».
+
+import { debt, paid } from '../calc/calc';
+import type { AppData, Appointment, IsoDate, Plan } from '../calc/types';
+import { fullName } from './plans';
+
+export interface Patient {
+  /** Постоянный адрес карточки: 'p:9001234567' (телефон) или 'n:марина орлова' (имя). */
+  key: string;
+  name: string;
+  phone?: string;
+  /** Все записи, новые сверху. */
+  visits: Appointment[];
+  plans: Plan[];
+  /** Состоявшихся визитов. */
+  done: number;
+  paid: number;
+  debt: number;
+  last?: Appointment;
+  next?: Appointment;
+  since?: IsoDate;
+}
+
+/** Только цифры, российский номер без 8/7 в начале. Слишком короткий — нет телефона. */
+export function normPhone(phone: string | undefined): string {
+  let d = (phone ?? '').replace(/\D/g, '');
+  if (d.length === 11 && (d[0] === '8' || d[0] === '7')) d = d.slice(1);
+  return d.length >= 5 ? d : '';
+}
+
+const tokens = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/[.,]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+
+/** Имя без учёта порядка слов, регистра, точек и «ё». */
+export const nameKey = (name: string) => tokens(name).sort().join(' ');
+
+/** Подходит ли имя из записи к человеку: та же фамилия (или имя) и совпадает первая буква второго слова. */
+function sameName(a: string, b: string): boolean {
+  if (nameKey(a) === nameKey(b)) return true;
+  const ta = tokens(a);
+  const tb = tokens(b);
+  if (ta.length < 2 || tb.length < 2) return false;
+  // Одно слово совпадает целиком, а второе — хотя бы первой буквой («Орлова М.» и «Орлова Марина»).
+  for (const x of ta)
+    for (const y of tb) {
+      if (x !== y || x.length < 2) continue;
+      const restA = ta.filter((t) => t !== x);
+      const restB = tb.filter((t) => t !== y);
+      if (restA.some((ra) => restB.some((rb) => ra[0] === rb[0]))) return true;
+    }
+  return false;
+}
+
+interface Group {
+  key: string;
+  phone: string;
+  visits: Appointment[];
+  plans: Plan[];
+}
+
+const planName = (p: Plan) => fullName(p) || p.patient;
+
+function groups(data: AppData): Group[] {
+  const list: Group[] = [];
+  const byPhone = new Map<string, Group>();
+  const sorted = [...data.appointments].sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time));
+
+  // 1. Записи с телефоном.
+  for (const a of sorted) {
+    const ph = normPhone(a.phone);
+    if (!ph) continue;
+    let g = byPhone.get(ph);
+    if (!g) {
+      g = { key: 'p:' + ph, phone: ph, visits: [], plans: [] };
+      byPhone.set(ph, g);
+      list.push(g);
+    }
+    g.visits.push(a);
+  }
+  // 2. Записи без телефона: к человеку с таким же именем, иначе отдельная карточка по имени.
+  for (const a of sorted) {
+    if (normPhone(a.phone)) continue;
+    let g = list.find((x) => x.visits.some((v) => nameKey(v.patient) === nameKey(a.patient)));
+    if (!g) {
+      g = { key: 'n:' + nameKey(a.patient), phone: '', visits: [], plans: [] };
+      list.push(g);
+    }
+    g.visits.push(a);
+  }
+  // 3. Планы: по телефону, по записям этого плана, по имени; иначе своя карточка.
+  for (const p of data.plans) {
+    const stepIds = new Set(p.steps.map((s) => s.id));
+    const ph = normPhone(p.phone);
+    const g =
+      (ph ? byPhone.get(ph) : undefined) ??
+      list.find((x) => x.visits.some((v) => v.planStepId && stepIds.has(v.planStepId))) ??
+      list.find((x) => x.visits.some((v) => sameName(v.patient, planName(p)) || sameName(v.patient, p.patient))) ??
+      list.find((x) => x.plans.some((q) => nameKey(planName(q)) === nameKey(planName(p))));
+    if (g) g.plans.push(p);
+    else {
+      const ng: Group = { key: ph ? 'p:' + ph : 'n:' + nameKey(planName(p)), phone: ph, visits: [], plans: [p] };
+      if (ph) byPhone.set(ph, ng);
+      list.push(ng);
+    }
+  }
+  return list;
+}
+
+function toPatient(g: Group, today: IsoDate): Patient {
+  const visits = [...g.visits].sort((x, y) => (y.date + y.time).localeCompare(x.date + x.time));
+  const done = visits.filter((a) => a.status === 'done');
+  const next = visits
+    .filter((a) => (a.status === 'wait' || a.status === 'ok') && a.date >= today)
+    .sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time))[0];
+  const plan = g.plans.find((p) => p.firstName.trim()) ?? g.plans[0];
+  const latest = visits[0];
+  const p: Patient = {
+    key: g.key,
+    // Полное ФИО из плана, если есть; иначе имя из последней записи.
+    name: plan && plan.firstName.trim() ? fullName(plan) : latest?.patient ?? plan?.patient ?? 'Без имени',
+    visits,
+    plans: g.plans,
+    done: done.length,
+    paid: visits.reduce((s, a) => s + paid(a), 0),
+    debt: visits.reduce((s, a) => s + debt(a), 0),
+  };
+  const phone = visits.find((a) => a.phone?.trim())?.phone ?? g.plans.find((x) => x.phone)?.phone;
+  if (phone) p.phone = phone;
+  if (done[0]) p.last = done[0];
+  if (next) p.next = next;
+  const firstDates = [...visits.map((a) => a.date), ...g.plans.map((x) => x.created)].sort();
+  if (firstDates[0]) p.since = firstDates[0];
+  return p;
+}
+
+/** Все пациенты: сначала с ближайшим визитом, потом с долгом, потом по последнему визиту. */
+export function patients(data: AppData, today: IsoDate): Patient[] {
+  return groups(data)
+    .map((g) => toPatient(g, today))
+    .sort(
+      (x, y) =>
+        (x.next ? 0 : 1) - (y.next ? 0 : 1) ||
+        (x.next && y.next ? (x.next.date + x.next.time).localeCompare(y.next.date + y.next.time) : 0) ||
+        (y.debt > 0 ? 1 : 0) - (x.debt > 0 ? 1 : 0) ||
+        (y.visits[0]?.date ?? y.since ?? '').localeCompare(x.visits[0]?.date ?? x.since ?? '') ||
+        x.name.localeCompare(y.name, 'ru'),
+    );
+}
+
+export function findPatient(data: AppData, key: string, today: IsoDate): Patient | undefined {
+  return patients(data, today).find((p) => p.key === key);
+}
+
+export function patientOfAppointment(data: AppData, a: Appointment, today: IsoDate): Patient | undefined {
+  return patients(data, today).find((p) => p.visits.some((v) => v.id === a.id));
+}
+
+export function patientOfPlan(data: AppData, plan: Plan, today: IsoDate): Patient | undefined {
+  return patients(data, today).find((p) => p.plans.some((x) => x.id === plan.id));
+}
+
+/** Поиск по имени (любые слова, в любом порядке) и по цифрам телефона. */
+export function matchesQuery(p: Patient, query: string): boolean {
+  const q = query.trim();
+  if (!q) return true;
+  const digits = q.replace(/\D/g, '');
+  if (digits.length >= 3) {
+    const ph = normPhone(p.phone);
+    // «8 900 123» и «+7 900 123» — с кодом страны в начале.
+    if (ph && (ph.includes(digits) || (/^[78]/.test(digits) && ph.startsWith(digits.slice(1))))) return true;
+  }
+  const words = tokens(q);
+  const hay = tokens(p.name + ' ' + p.visits.map((v) => v.patient).join(' '));
+  return words.every((w) => hay.some((h) => h.startsWith(w)));
+}
+
+/**
+ * Изменить имя и телефон пациента: во всех его записях и в телефоне его планов.
+ * Так же можно соединить две карточки одного человека — дать им одинаковый телефон.
+ */
+export function editPatient(data: AppData, key: string, input: { name: string; phone: string }, today: IsoDate): { data: AppData; key: string } {
+  const p = findPatient(data, key, today);
+  if (!p) throw new Error('Пациент не найден');
+  const d = structuredClone(data);
+  const ids = new Set(p.visits.map((v) => v.id));
+  const planIds = new Set(p.plans.map((x) => x.id));
+  const name = input.name.trim() || p.name;
+  const phone = input.phone.trim();
+  for (const a of d.appointments) {
+    if (!ids.has(a.id)) continue;
+    a.patient = name;
+    if (phone) a.phone = phone;
+    else delete a.phone;
+  }
+  for (const pl of d.plans) {
+    if (!planIds.has(pl.id)) continue;
+    if (phone) pl.phone = phone;
+    else delete pl.phone;
+  }
+  const ph = normPhone(phone);
+  const newKey = ph ? 'p:' + ph : ids.size ? 'n:' + nameKey(name) : key;
+  return { data: d, key: findPatient(d, newKey, today) ? newKey : (findPatient(d, key, today)?.key ?? newKey) };
+}
+
+/** Разложить «Орлова Марина» на фамилию и имя для нового плана. «Игорь М.» — в фамилию целиком. */
+export function splitName(name: string): { lastName: string; firstName: string; middleName: string } {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const full = parts.filter((x) => !x.endsWith('.') && x.length > 1);
+  if (parts.length >= 2 && full.length === parts.length) return { lastName: parts[0]!, firstName: parts[1]!, middleName: parts.slice(2).join(' ') };
+  return { lastName: name.trim(), firstName: '', middleName: '' };
+}

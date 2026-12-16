@@ -5,7 +5,8 @@ import { isShift, rub } from '../calc/calc';
 import type { AppData, Plan, PlanItem, PlanStep } from '../calc/types';
 import { findOverlap } from '../app/actions';
 import { shortDate, todayIso, weekdayShort } from '../app/dates';
-import { goToDay, openPlanId } from '../app/nav';
+import { goToDay, goToPatient, openPlanId, planDraft } from '../app/nav';
+import { patientOfPlan } from '../app/patients';
 import { pdfFileName, planPdfBlob, sharePdf } from '../app/planPdf';
 import {
   addItem,
@@ -53,7 +54,13 @@ export function PlansScreen() {
 // ---------- Список планов ----------
 
 function PlanList({ d }: { d: AppData }) {
-  const [creating, setCreating] = useState(false);
+  // Из карточки пациента: сразу открыть «Новый план» с его ФИО и телефоном.
+  const [draft] = useState(() => {
+    const v = planDraft.value;
+    planDraft.value = null;
+    return v;
+  });
+  const [creating, setCreating] = useState(!!draft);
   const list = sortedPlans(d);
   return (
     <div class="screen">
@@ -99,6 +106,7 @@ function PlanList({ d }: { d: AppData }) {
 
       {creating && (
         <PatientSheet
+          {...(draft ? { initial: draft } : {})}
           onClose={() => setCreating(false)}
           onSave={(input) => {
             const r = addPlan(d, input, todayIso());
@@ -187,6 +195,9 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
         <div style={{ flex: 1, minWidth: 0, textAlign: 'left', paddingLeft: 6 }}>
           <h1 style={{ fontSize: 22 }}>{plan.patient}</h1>
           {plan.phone && <div class="daybar-sub">{plan.phone}</div>}
+          <button type="button" class="link-btn" style={{ padding: 0, minHeight: 32 }} onClick={() => goToPatient(patientOfPlan(d, plan, todayIso())?.key ?? null)}>
+            Карточка пациента ›
+          </button>
         </div>
         <button type="button" class="btn" onClick={() => setSheet({ kind: 'patient' })}>
           Изменить
@@ -480,11 +491,21 @@ function StepCard({
 
 // ---------- Пациент ----------
 
-function PatientSheet({ plan, onClose, onSave }: { plan?: Plan; onClose: () => void; onSave: (input: PatientInput) => void }) {
-  const [lastName, setLast] = useState(plan?.lastName ?? '');
-  const [firstName, setFirst] = useState(plan?.firstName ?? '');
-  const [middleName, setMiddle] = useState(plan?.middleName ?? '');
-  const [phone, setPhone] = useState(plan?.phone ?? '');
+function PatientSheet({
+  plan,
+  initial,
+  onClose,
+  onSave,
+}: {
+  plan?: Plan;
+  initial?: { lastName: string; firstName: string; middleName: string; phone: string };
+  onClose: () => void;
+  onSave: (input: PatientInput) => void;
+}) {
+  const [lastName, setLast] = useState(plan?.lastName ?? initial?.lastName ?? '');
+  const [firstName, setFirst] = useState(plan?.firstName ?? initial?.firstName ?? '');
+  const [middleName, setMiddle] = useState(plan?.middleName ?? initial?.middleName ?? '');
+  const [phone, setPhone] = useState(plan?.phone ?? initial?.phone ?? '');
   const val = (f: (s: string) => void) => (e: Event) => f((e.target as HTMLInputElement).value);
   return (
     <Sheet
