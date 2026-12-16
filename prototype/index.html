@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Чистыми за день</title>
+<meta name="claude:search" content="Прототип приложения для стоматолога, который работает на себя: запись пациентов и чистый доход за день. Врач отмечает приём, а страница вычитает материалы, аренду и зарплату. Есть итоги по неделям, долги, услуги с себестоимостью и расходы. Розовый блок с крупной суммой, белый фон, синие кнопки. Dentist appointment and daily profit tracker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#170b0f);--ink:light-dark(#35101a,#fbe9e8);--dim:light-dark(#7a5560,#c3a0a6);--line:light-dark(#ecdcdc,#43262d);--gum:light-dark(#ffc9c4,#6b2432);--soft:light-dark(#fff1ef,#26131a);--blue:light-dark(#2337ff,#a3adff);--on:light-dark(#fff,#12164a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Onest,system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h2{font-size:20px;line-height:1.2}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:12px;padding:8px 14px;background:var(--soft);font-weight:500;cursor:pointer}
+button.main{background:var(--blue);color:var(--on);font-weight:700}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}
+label{display:block;font-size:14px;color:var(--dim)}label>*{margin-top:4px;color:var(--ink);font-size:16px}
+small{font-size:14px;color:var(--dim)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{justify-content:space-between}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1080px;margin:auto;padding:14px 20px}
+header h1{font-size:20px;font-weight:800}
+nav{display:flex;gap:4px}nav button{background:none}nav button[aria-current=page]{background:var(--gum);font-weight:700}
+main{max-width:1080px;margin:auto;padding:0 20px 110px}
+@media(max-width:699px){nav{position:fixed;inset:auto 0 0;z-index:2;background:var(--bg);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}nav button{flex:1;padding:8px 2px;font-size:15px}header{padding-inline:16px}main{padding-inline:16px}}
+</style>
+<header><h1>Чистыми за день</h1><nav id="nav" aria-label="Разделы"></nav></header>
+<main>
+<style>
+.day{display:grid;gap:24px}
+.net{background:var(--gum);border-radius:24px;padding:22px;align-self:start}
+.net .big{font-size:clamp(52px,12vw,76px);font-weight:800;line-height:1.05;letter-spacing:-.03em;margin:4px 0 14px}
+.net dl{margin:0}.net dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
+.net dd{margin:0;font-weight:700}.net p{margin-top:12px}
+.ap{display:grid;grid-template-columns:62px 1fr;gap:4px 12px;padding:16px 0;border-top:1px solid var(--line)}
+.ap time{font-weight:800;font-size:18px}.ap b{font-size:17px}.ap .row{margin-top:10px}
+.ap.no b,.ap.no .price{text-decoration:line-through;color:var(--dim)}
+.st{font-size:14px;font-weight:500;color:var(--dim)}.st.wait{color:var(--blue)}
+.dn{margin-bottom:14px}.dn button{width:44px;padding:0;font-size:20px}
+@media(min-width:700px){.day{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}.net{position:sticky;top:16px}}
+.bars{display:flex;align-items:flex-end;gap:5px;height:170px;margin:18px 0 4px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:13px;color:var(--dim)}
+.bars i{display:block;background:var(--blue);border-radius:5px 5px 0 0;min-height:2px}.bars i.neg{background:var(--gum)}
+.sec{margin-top:34px}.hb{height:14px;border-radius:7px;background:var(--soft);overflow:hidden;margin-top:6px}.hb i{display:block;height:100%;background:var(--blue)}
+.it{padding:12px 0;border-top:1px solid var(--line)}
+.ed{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 44px;gap:8px;align-items:end;padding:12px 0;border-top:1px solid var(--line)}.ed.c{grid-template-columns:2fr 1fr 44px}
+.ed button{padding:0;font-size:20px}
+@media(max-width:600px){.ed{grid-template-columns:1fr 1fr 1fr}.ed label:first-child{grid-column:1/3}.ed button{grid-column:3;grid-row:1}.ed.c{grid-template-columns:2fr 1fr 44px}.ed.c label:first-child,.ed.c button{grid-column:auto;grid-row:auto}}
+.foot{margin-top:40px;padding-top:14px;border-top:1px solid var(--line)}
+dialog{width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:0;border-radius:22px;padding:22px;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#1a060bb0}
+form{display:grid;grid-template-columns:1fr 1fr;gap:12px}form .w{grid-column:1/-1}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:5;width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;min-height:52px}
+#toast button{background:none;text-decoration:underline}
+</style>
+<div id="view"></div>
+<div class="foot row sp"><small>Прототип. Пациенты и суммы вымышлены, изменения хранятся только в этом браузере. Не вводите настоящих пациентов.</small><button data-a="reset">Вернуть пример</button></div>
+</main>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+const $=s=>document.querySelector(s),KEY='dent-day-v1';
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const D=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const add=(s,n)=>{const d=D(s);d.setDate(d.getDate()+n);return iso(d)};
+const today=()=>iso(new Date());
+const uid=()=>Math.random().toString(36).slice(2,10);
+const human=s=>D(s).toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+const short=s=>D(s).toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+const mins=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+const sum=(a,f)=>a.reduce((x,y)=>x+f(y),0);
+function demo(){
+ const t=today(),sv=[['Лечение кариеса',80,12,60],['Чистка',60,8,45],['Коронка',300,110,90],['Лечение каналов',150,25,90],['Удаление зуба',50,6,30],['Консультация',20,2,20]].map((x,i)=>({id:'s'+i,n:x[0],p:x[1],c:x[2],m:x[3]}));
+ const names=['Анна К.','Игорь М.','Светлана Р.','Тимур А.','Ольга Д.','Павел Н.','Дина С.','Марат Ж.','Елена В.','Юрий Б.'],ap=[];let k=0;
+ const mk=(d,tm,i,st,o={})=>{const s=sv[i];ap.push({id:uid(),d,t:tm,m:s.m,n:names[k++%10],s:s.id,p:s.p,c:s.c,st,x:'',pays:st=='done'?[{d,a:o.paid??s.p}]:[],...(o.x?{x:o.x}:{})})};
+ const plans=[[0,1,3,0],[1,0,2],[0,4,5,1],[3,0,1,4,0],[2,1,0,5]],hrs=['09:00','10:30','12:00','14:30','16:30'];
+ for(let i=34,j=0;i>0;i--){const d=add(t,-i);if([0,6].includes(D(d).getDay()))continue;plans[j++%5].forEach((s,q)=>mk(d,hrs[q],s,'done',i<6&&s==2?{paid:200}:{}))}
+ k=0;
+ mk(t,'09:00',0,'done',{x:'Боится уколов'});mk(t,'10:30',1,'done');mk(t,'12:00',2,'done',{x:'Цвет A2'});mk(t,'14:30',0,'ok',{x:'Верхний слева'});mk(t,'16:00',0,'wait');
+ mk(add(t,1),'10:00',3,'wait');mk(add(t,1),'12:00',1,'ok');
+ return{cur:'$',days:22,sv,co:[{id:'c1',n:'Аренда кабинета',a:1100},{id:'c2',n:'Зарплата ассистента',a:900}],ap}
+}
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
+if(!S?.ap)S=demo();
+let tab='day',day=today(),per=7,prev=null,tm;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const M=n=>(n<0?'−':'')+(S.cur=='$'||S.cur=='€'?E(S.cur):'')+Math.abs(Math.round(n)).toLocaleString('ru-RU')+(S.cur=='$'||S.cur=='€'?'':' '+E(S.cur));
+const fixM=()=>sum(S.co,c=>c.a),fixD=()=>fixM()/S.days;
+const paid=a=>sum(a.pays,p=>p.a),debt=a=>a.st=='done'?Math.max(0,a.p-paid(a)):0;
+const got=d=>sum(S.ap,a=>sum(a.pays.filter(p=>p.d==d),p=>p.a));
+const mat=d=>sum(S.ap.filter(a=>a.d==d&&a.st=='done'),a=>a.c);
+const worked=d=>S.ap.some(a=>a.d==d&&a.st!='no');
+const net=d=>got(d)-mat(d)-(worked(d)?fixD():0);
+const svc=id=>S.sv.find(s=>s.id==id)?.n||'Услуга удалена';
+const ST={wait:'Ждёт подтверждения',ok:'Подтверждён',done:'Принят',no:'Отменён'};
+const change=(msg,f)=>{prev=JSON.stringify(S);f();save();draw();toast(msg,true)};
+function toast(m,u){clearTimeout(tm);$('#toast').innerHTML=`<span>${E(m)}</span>${u?'<button data-a="undo">Отменить</button>':''}`;$('#toast').hidden=false;tm=setTimeout(()=>$('#toast').hidden=true,6000)}
+const V={
+day(){
+ const L=S.ap.filter(a=>a.d==day).sort((a,b)=>a.t.localeCompare(b.t)),left=L.filter(a=>a.st=='wait'||a.st=='ok'),w=worked(day),N=net(day),ds=sum(L,debt);
+ return`<div class="row sp dn"><button data-a="go" data-v="-1" aria-label="Предыдущий день">‹</button><div style="text-align:center"><h2>${day==today()?'Сегодня':day==add(today(),1)?'Завтра':day==add(today(),-1)?'Вчера':E(short(day))}</h2><small>${E(human(day))}</small></div><button data-a="go" data-v="1" aria-label="Следующий день">›</button></div>
+ <div class="day"><section class="net"><div>Чистыми${left.length?' на сейчас':''}</div><div class="big num">${M(N)}</div><dl>
+ <div><dt>Получено</dt><dd class="num">${M(got(day))}</dd></div><div><dt>Материалы и лаборатория</dt><dd class="num">${M(-mat(day))}</dd></div>
+ ${w?S.co.map(c=>`<div><dt>${E(c.n)}</dt><dd class="num">${M(-c.a/S.days)}</dd></div>`).join(''):''}</dl>
+ ${left.length?`<p>Если примете всех, останется <b class="num">${M(N+sum(left,a=>a.p-a.c))}</b></p>`:''}${ds?`<p>Пациенты остались должны <b class="num">${M(ds)}</b></p>`:''}</section>
+ <section><div class="row sp" style="margin-bottom:12px"><h2>Записи: ${L.filter(a=>a.st!='no').length}</h2><button class="main" data-a="new">Записать пациента</button></div>
+ ${L.map(a=>`<article class="ap ${a.st}"><time>${E(a.t)}</time><div><div class="row sp"><b>${E(a.n)}</b><span class="num price">${M(a.p)}</span></div><div>${E(svc(a.s))}, ${a.m} мин</div>${a.x?`<small>${E(a.x)}</small><br>`:''}<span class="st ${a.st}">${ST[a.st]}${a.st=='done'?`, чистыми до аренды ${M(paid(a)-a.c)}`:''}${debt(a)?`, долг ${M(debt(a))}`:''}</span>
+ <div class="row">${a.st=='wait'||a.st=='ok'?`<button class="main" data-a="done" data-id="${a.id}">Принял</button>`:''}${a.st=='wait'?`<button data-a="ok" data-id="${a.id}">Подтвердил</button><button data-a="rem" data-id="${a.id}">Напомнить</button>`:''}<button data-a="edit" data-id="${a.id}">${a.st=='done'?'Изменить':'Перенести'}</button></div></div></article>`).join('')||'<p class="it">На этот день записей нет.</p>'}</section></div>`},
+sum(){
+ const ds=[...Array(per)].map((_,i)=>add(today(),i-per+1)),v=ds.map(net),mx=Math.max(1,...v.map(Math.abs)),T=sum(v,x=>x),wk=ds.filter(worked).length;
+ const mo=today().slice(0,7),md=[...new Set(S.ap.flatMap(a=>[a.d,...a.pays.map(p=>p.d)]))].filter(d=>d.startsWith(mo)&&d<=today()),cov=sum(md,d=>got(d)-mat(d)),F=fixM();
+ const db=S.ap.filter(a=>debt(a)>0),hr=S.sv.filter(s=>s.m>0).map(s=>({n:s.n,v:(s.p-s.c)/s.m*60})).sort((a,b)=>b.v-a.v),hm=Math.max(1,...hr.map(h=>h.v));
+ return`<section class="net" style="position:static"><div class="row sp"><span>Чистыми за ${per} дней</span><span class="row">${[7,30].map(n=>`<button data-a="per" data-v="${n}" aria-pressed="${n==per}" ${n==per?'class="main"':''}>${n} дней</button>`).join('')}</span></div><div class="big num">${M(T)}</div>${wk?`В среднем ${M(T/wk)} за рабочий день`:'Рабочих дней пока нет'}</section>
+ <div class="bars" role="img" aria-label="Чистый доход по дням">${ds.map((d,i)=>`<div title="${E(short(d))}: ${M(v[i])}">${per==7&&v[i]?`<span class="num">${M(v[i])}</span>`:''}<i class="${v[i]<0?'neg':''}" style="height:${Math.abs(v[i])/mx*75}%"></i>${per==7||i%5==4?D(d).getDate():'&nbsp;'}</div>`).join('')}</div><small>Числа под столбцами: дни месяца</small>
+ <section class="sec"><h2>${cov>=F?`Расходы месяца закрыты, сверху ${M(cov-F)}`:`До покрытия расходов месяца осталось ${M(F-cov)}`}</h2><div class="hb"><i style="width:${F?Math.max(0,Math.min(100,cov/F*100)):100}%"></i></div><small>Заработано после материалов ${M(cov)}, аренда и зарплата за весь месяц ${M(F)}</small></section>
+ <section class="sec"><h2>Что приносит больше всего за час</h2>${hr.map(h=>`<div class="it"><div class="row sp"><span>${E(h.n)}</span><b class="num">${M(h.v)}</b></div><div class="hb"><i style="width:${Math.max(0,h.v/hm*100)}%"></i></div></div>`).join('')}<small>После материалов, до аренды и зарплаты</small></section>
+ <section class="sec"><h2>Долги пациентов: ${M(sum(db,debt))}</h2>${db.map(a=>`<div class="it row sp"><span>${E(a.n)}, ${E(svc(a.s))}<br><small>${E(short(a.d))}</small></span><span class="row"><b class="num">${M(debt(a))}</b><button data-a="pay" data-id="${a.id}">Оплатил</button></span></div>`).join('')||'<p>Никто не должен.</p>'}</section>`},
+sv(){return`<h2>Услуги</h2><small>Себестоимость: материалы и лаборатория на одну работу. Прошлые записи не пересчитываются.</small><div style="margin-top:14px">${S.sv.map(s=>`<div class="ed"><label>Услуга<input id="n${s.id}" data-k="sv.n" data-id="${s.id}" value="${E(s.n)}"></label><label>Цена<input id="p${s.id}" type="number" min="0" inputmode="decimal" data-k="sv.p" data-id="${s.id}" value="${s.p}"></label><label>Себест.<input id="c${s.id}" type="number" min="0" inputmode="decimal" data-k="sv.c" data-id="${s.id}" value="${s.c}"></label><label>Минут<input id="m${s.id}" type="number" min="5" inputmode="numeric" data-k="sv.m" data-id="${s.id}" value="${s.m}"></label><button data-a="del" data-l="sv" data-id="${s.id}" aria-label="Удалить услугу ${E(s.n)}">×</button></div>`).join('')}</div><button class="main" data-a="addsv">Добавить услугу</button>`},
+co(){return`<section class="net" style="position:static;margin-bottom:20px"><div>Один рабочий день стоит</div><div class="big num">${M(fixD())}</div>${M(fixM())} в месяц ÷ ${S.days} рабочих дней</section>
+ <h2>Расходы за месяц</h2><div style="margin-top:10px">${S.co.map(c=>`<div class="ed c"><label>Расход<input id="n${c.id}" data-k="co.n" data-id="${c.id}" value="${E(c.n)}"></label><label>Сумма<input id="a${c.id}" type="number" min="0" inputmode="decimal" data-k="co.a" data-id="${c.id}" value="${c.a}"></label><button data-a="del" data-l="co" data-id="${c.id}" aria-label="Удалить расход ${E(c.n)}">×</button></div>`).join('')}</div><button class="main" data-a="addco">Добавить расход</button>
+ <div class="sec" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><label>Рабочих дней в месяце<input id="days" type="number" min="1" max="31" data-k="days" value="${S.days}"></label><label>Валюта<select id="cur" data-k="cur">${['$','€','₽','₸','сум','сом','₴'].map(c=>`<option ${c==S.cur?'selected':''}>${c}</option>`).join('')}</select></label></div><small>При смене валюты меняется только знак, суммы не пересчитываются.</small>`}};
+function draw(){$('#nav').innerHTML=[['day','День'],['sum','Итоги'],['sv','Услуги'],['co','Расходы']].map(([k,n])=>`<button data-a="tab" data-v="${k}" ${k==tab?'aria-current="page"':''}>${n}</button>`).join('');$('#view').innerHTML=V[tab]()}
+function form(a){
+ if(!S.sv.length){toast('Сначала добавьте услугу');return}
+ const n=!a,s=S.sv[0];a=a||{d:day<today()?today():day,t:'10:00',n:'',s:s.id,p:s.p,c:s.c,m:s.m,x:'',st:'wait'};
+ $('#dlg').innerHTML=`<form id="fa" data-id="${a.id||''}"><h2 class="w" id="dt">${n?'Новая запись':'Запись'}</h2><label class="w">Пациент<input id="fn" name="n" required value="${E(a.n)}"></label><label class="w">Работа<select id="fs" name="s">${S.sv.map(v=>`<option value="${v.id}" ${v.id==a.s?'selected':''}>${E(v.n)}</option>`).join('')}${S.sv.some(v=>v.id==a.s)?'':`<option value="${E(a.s)}" selected>Услуга удалена</option>`}</select></label><label>Дата<input id="fd" name="d" type="date" required value="${a.d}"></label><label>Время<input id="ft" name="t" type="time" required value="${a.t}"></label><label>Цена<input id="fp" name="p" type="number" min="0" step="any" required value="${a.p}"></label><label>Минут<input id="fm" name="m" type="number" min="5" required value="${a.m}"></label><label class="w">Комментарий<input id="fx" name="x" value="${E(a.x)}"></label><p class="w" id="warn" role="status"></p><button type="button" data-a="close">Закрыть</button><button class="main">Сохранить</button>${n?'':`${a.st=='done'||a.st=='no'?`<button type="button" class="w" data-a="back" data-id="${a.id}">Вернуть в запланированные</button>`:`<button type="button" class="w" data-a="no" data-id="${a.id}">Пациент отменил визит</button>`}`}</form>`;
+ $('#dlg').showModal();clash()}
+function clash(){const f=$('#fa');if(!f)return;const t=f.t.value&&mins(f.t.value),o=f.t.value&&S.ap.find(a=>a.id!=f.dataset.id&&a.d==f.d.value&&a.st!='no'&&mins(a.t)<t+ +f.m.value&&t<mins(a.t)+a.m);$('#warn').textContent=o?`Время пересекается: ${o.n}, ${o.t}`:''}
+function fin(a){$('#dlg').innerHTML=`<form id="ff" data-id="${a.id}"><h2 class="w" id="dt">${E(a.n)}: приём закончен</h2><label>Пациент заплатил<input id="gp" name="p" type="number" min="0" step="any" required value="${a.p}"></label><label>Материалы<input id="gc" name="c" type="number" min="0" step="any" required value="${a.c}"></label><small class="w">Цена ${M(a.p)}. Если заплатил меньше, остаток станет долгом.</small><label>Следующий визит<input id="gd" name="d" type="date" min="${today()}"></label><label>Время<input id="gt" name="t" type="time" value="${a.t}"></label><button type="button" data-a="close">Закрыть</button><button class="main">Готово</button></form>`;$('#dlg').showModal()}
+const A={
+ tab:b=>{tab=b.dataset.v;draw();scrollTo(0,0)},go:b=>{day=add(day,+b.dataset.v);draw()},per:b=>{per=+b.dataset.v;draw()},
+ new:()=>form(),edit:(b,a)=>form(a),done:(b,a)=>fin(a),close:()=>$('#dlg').close(),
+ ok:(b,a)=>change(a.n+': визит подтверждён',()=>a.st='ok'),
+ no:(b,a)=>{$('#dlg').close();change('Визит отменён',()=>a.st='no')},
+ back:(b,a)=>{$('#dlg').close();change('Запись снова в плане',()=>{a.st='wait';a.pays=[]})},
+ pay:(b,a)=>change('Оплата добавлена в сегодняшний доход',()=>a.pays.push({d:today(),a:debt(a)})),
+ rem:async(b,a)=>{const x=`Здравствуйте, ${a.n}! Напоминаем о визите к стоматологу: ${human(a.d)}, ${a.t}. Подтвердите, пожалуйста, что придёте.`;try{await navigator.clipboard.writeText(x);toast('Текст напоминания скопирован, отправьте его в мессенджере')}catch{toast(x)}},
+ del:b=>change('Удалено',()=>S[b.dataset.l]=S[b.dataset.l].filter(x=>x.id!=b.dataset.id)),
+ addsv:()=>change('Услуга добавлена',()=>S.sv.push({id:uid(),n:'Новая услуга',p:0,c:0,m:30})),
+ addco:()=>change('Расход добавлен',()=>S.co.push({id:uid(),n:'Новый расход',a:0})),
+ reset:()=>change('Пример восстановлен',()=>{S=demo();day=today()}),
+ undo:()=>{if(prev){S=JSON.parse(prev);prev=null;save();draw();$('#toast').hidden=true}}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b,S.ap.find(a=>a.id==b.dataset.id))});
+document.addEventListener('change',e=>{const i=e.target,k=i.dataset.k;
+ if(i.id=='fs'){const s=S.sv.find(v=>v.id==i.value);if(s){$('#fp').value=s.p;$('#fm').value=s.m}}
+ clash();if(!k)return;
+ if(k=='cur')S.cur=i.value;else if(k=='days')S.days=Math.min(31,Math.max(1,Math.round(+i.value)||22));
+ else{const[l,f]=k.split('.'),o=S[l].find(x=>x.id==i.dataset.id);if(!o)return;o[f]=f=='n'?i.value.trim()||'Без названия':Math.max(f=='m'?5:0,+i.value||0)}
+ save();setTimeout(()=>{const id=document.activeElement?.id;draw();if(id)document.getElementById(id)?.focus()})});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f)),a=S.ap.find(x=>x.id==f.dataset.id);$('#dlg').close();
+ if(f.id=='fa')change(a?'Запись изменена':'Пациент записан',()=>{const s=S.sv.find(x=>x.id==v.s),o={n:v.n.trim()||'Без имени',s:v.s,d:v.d,t:v.t,p:+v.p,m:+v.m,x:v.x.trim()};
+  if(a){if(a.s!=v.s&&s)a.c=s.c;if(a.d!=v.d){a.pays.forEach(p=>{if(p.d==a.d)p.d=v.d});if(a.st=='ok')a.st='wait'}Object.assign(a,o)}else S.ap.push({id:uid(),st:'wait',c:s?.c||0,pays:[],...o});day=v.d;tab='day'});
+ else change('Приём посчитан',()=>{a.st='done';a.c=+v.c;a.pays=+v.p?[{d:a.d,a:+v.p}]:[];if(v.d)S.ap.push({...a,id:uid(),d:v.d,t:v.t||a.t,st:'wait',x:'',pays:[],c:S.sv.find(s=>s.id==a.s)?.c??a.c})})});
+draw();
+}
+</script></body></html>

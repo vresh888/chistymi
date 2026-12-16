@@ -1,0 +1,100 @@
+// Экран «Смены»: врач отмечает рабочие дни месяца нажатием на число.
+
+import { signal } from '@preact/signals';
+import { monthOf, rub, shiftCost } from '../calc/calc';
+import { toggleShift } from '../app/actions';
+import { shortDate, todayIso } from '../app/dates';
+import { monthGrid, monthTitle, repeatPreviousMonth, shiftMonth, shiftsIn } from '../app/month';
+import { commit, data } from '../app/store';
+import { IconLeft, IconRight } from '../ui/icons';
+
+const currentMonth = signal(monthOf(todayIso()));
+
+const WEEK = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+export function ShiftsScreen() {
+  const d = data.value!;
+  const month = currentMonth.value;
+  const today = todayIso();
+  const s = d.settings;
+  const marked = new Set(shiftsIn(d, month));
+  const withVisits = new Set(d.appointments.filter((a) => a.status !== 'no' && a.date.startsWith(month)).map((a) => a.date));
+  const count = marked.size;
+  const prevCount = shiftsIn(d, shiftMonth(month, -1)).length;
+  const perShiftRent = shiftCost(s).rent;
+
+  function toggle(date: string) {
+    const on = marked.has(date);
+    commit(toggleShift(d, date), (on ? 'Смена снята: ' : 'Смена отмечена: ') + shortDate(date));
+  }
+
+  return (
+    <div class="screen">
+      <div class="daybar">
+        <button type="button" class="icon-btn" aria-label="Предыдущий месяц" onClick={() => (currentMonth.value = shiftMonth(month, -1))}>
+          <IconLeft />
+        </button>
+        <div>
+          <h1>{monthTitle(month)}{month.slice(0, 4) !== today.slice(0, 4) ? ' ' + month.slice(0, 4) : ''}</h1>
+          <div class="daybar-sub">нажмите на день, чтобы отметить смену</div>
+        </div>
+        <button type="button" class="icon-btn" aria-label="Следующий месяц" onClick={() => (currentMonth.value = shiftMonth(month, 1))}>
+          <IconRight />
+        </button>
+      </div>
+
+      <section class="cal" aria-label={'Смены: ' + monthTitle(month)}>
+        <div class="cal-week" aria-hidden="true">
+          {WEEK.map((w, i) => (
+            <span class={i > 4 ? 'weekend' : undefined}>{w}</span>
+          ))}
+        </div>
+        <div class="cal-grid">
+          {monthGrid(month).map((date) => {
+            if (!date) return <span />;
+            const on = marked.has(date);
+            const cls = ['cal-day', on && (date < today ? 'on-past' : 'on'), !on && date < today && 'past', date === today && 'today']
+              .filter(Boolean)
+              .join(' ');
+            const label =
+              shortDate(date) + (on ? ', смена' : '') + (withVisits.has(date) ? ', есть записи' : '') + (date === today ? ', сегодня' : '');
+            return (
+              <button type="button" class={cls} aria-pressed={on} aria-label={label} onClick={() => toggle(date)}>
+                {Number(date.slice(8))}
+                {withVisits.has(date) && <i class="cal-dot" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+        <div class="cal-legend" aria-hidden="true">
+          <span><i style={{ background: 'var(--ink)' }} />прошла</span>
+          <span><i style={{ background: 'var(--accent)' }} />впереди</span>
+          <span><i class="ring" />сегодня</span>
+          <span><i class="dot" />записи</span>
+        </div>
+      </section>
+
+      <section class="hero" style={{ padding: '20px 22px' }} aria-label="Итог смен за месяц">
+        <div style={{ fontSize: 15, fontWeight: 500 }}>Смен в этом месяце</div>
+        <div class="hero-sum num" style={{ fontSize: 48, margin: '4px 0 12px' }}>{count}</div>
+        <div class="rows">
+          <div><span>Ассистент, {count} × {rub(s.assistantPerShift)}</span><b>{rub(count * s.assistantPerShift)}</b></div>
+          <div><span>Аренда за месяц</span><b>{rub(s.rentMonthly)}</b></div>
+        </div>
+        <p class="hint" style={{ marginTop: 10, color: '#5e3a45' }}>
+          {count < s.rentShifts
+            ? 'Смен меньше ' + s.rentShifts + ': часть аренды за месяц не покроется сменами, это будет видно в «Итогах».'
+            : 'Аренда за смену ' + rub(perShiftRent) + '. Она не меняется, если убрать или добавить смену.'}
+        </p>
+      </section>
+
+      {prevCount > 0 && (
+        <div style={{ marginTop: 14 }}>
+          <button type="button" class="btn btn-ghost btn-wide" onClick={() => commit(repeatPreviousMonth(d, month), 'Смены отмечены как в прошлом месяце')}>
+            Отметить те же числа, что в прошлом месяце
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
