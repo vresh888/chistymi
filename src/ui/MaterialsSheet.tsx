@@ -1,10 +1,11 @@
-// Окно «Материалы и лаборатория за месяц»: одна сумма в конце месяца вместо подсчёта по каждому приёму.
+// Окно «Материалы и лаборатория за месяц»: покупки за месяц, суммы складываются сами, без подсчёта по каждому приёму.
 
 import { useState } from 'preact/hooks';
 import { rub } from '../calc/calc';
-import type { MonthCosts } from '../calc/types';
-import { setMonthMaterials } from '../app/actions';
-import { monthTitle } from '../app/month';
+import type { CostItem, MonthCosts } from '../calc/types';
+import { addMonthCost, costItems, removeMonthCost, setMonthMaterials } from '../app/actions';
+import { shortDate, todayIso } from '../app/dates';
+import { daysInMonth, monthTitle } from '../app/month';
 import { commit, data } from '../app/store';
 import { MoneyInput } from './MoneyInput';
 import { Sheet } from './Sheet';
@@ -12,32 +13,88 @@ import { Sheet } from './Sheet';
 /** «декабрь» → «за декабрь». */
 export const monthWord = (month: string) => monthTitle(month).toLowerCase();
 
+const KIND_WORD = { materials: 'Материалы', lab: 'Лаборатория' } as const;
+
+/**
+ * Каждая покупка добавляется отдельно («+ Добавить»), суммы месяца складываются сами (решено 17.12.2026).
+ * Внизу список покупок с датами, ошибочную можно убрать.
+ */
 export function MaterialsSheet({ month, onClose }: { month: string; onClose: () => void }) {
   const d = data.value!;
   const current = d.monthMaterials?.[month];
-  const [materials, setMaterials] = useState(current?.materials ?? 0);
-  const [lab, setLab] = useState(current?.lab ?? 0);
+  const items = costItems(current);
+  const [kind, setKind] = useState<CostItem['kind']>('materials');
+  const [amount, setAmount] = useState(0);
+  const [note, setNote] = useState('');
+  const today = todayIso();
+  // Покупку в текущем месяце датируем сегодня, в прошлом — последним днем того месяца.
+  const date = today.startsWith(month) ? today : month + '-' + String(daysInMonth(month)).padStart(2, '0');
+  const add = () => {
+    if (!amount) return;
+    commit(addMonthCost(d, month, { date, kind, amount, note }), KIND_WORD[kind] + ': добавлено ' + rub(amount));
+    setAmount(0);
+    setNote('');
+  };
   return (
-    <Sheet
-      title={'Материалы и лаборатория за ' + monthWord(month)}
-      subtitle="Суммы за весь месяц."
-      confirmLabel="Сохранить"
-      focusFirstField
-      onClose={onClose}
-      onConfirm={() => {
-        commit(setMonthMaterials(d, month, { materials, lab }), 'Материалы и лаборатория за ' + monthWord(month) + ' внесены');
-        onClose();
-      }}
-    >
+    <Sheet title={'Материалы и лаборатория за ' + monthWord(month)} subtitle="Вносите каждую покупку — сумма за месяц сложится сама." onClose={onClose}>
       <div class="grid2">
-        <MoneyInput id="mm-materials" label="Материалы" value={materials} onInput={setMaterials} />
-        <MoneyInput id="mm-lab" label="Лаборатория" value={lab} onInput={setLab} />
+        <div class="pill" style={{ background: 'var(--tile)', margin: 0, flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+          <span>Материалы</span>
+          <b class="num">{rub(current?.materials ?? 0)}</b>
+        </div>
+        <div class="pill" style={{ background: 'var(--tile)', margin: 0, flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+          <span>Лаборатория</span>
+          <b class="num">{rub(current?.lab ?? 0)}</b>
+        </div>
       </div>
       <div class="pill" style={{ background: 'var(--tile)', marginTop: 0 }}>
         <span>Вместе вычтется из итога месяца</span>
-        <b class="num">{rub(materials + lab)}</b>
+        <b class="num">{rub((current?.materials ?? 0) + (current?.lab ?? 0))}</b>
       </div>
-      <p class="hint">Поменять можно в любой момент в «Итогах».</p>
+
+      <h3 class="sheet-h3">Добавить расход</h3>
+      <div class="seg" role="group" aria-label="Что добавить">
+        {(['materials', 'lab'] as const).map((k) => (
+          <button key={k} type="button" style={{ flex: 1 }} aria-pressed={kind === k} onClick={() => setKind(k)}>
+            {KIND_WORD[k]}
+          </button>
+        ))}
+      </div>
+      <div class="grid2">
+        <MoneyInput id="mm-amount" label="Сумма" value={amount} onInput={setAmount} />
+        <label class="field" for="mm-note">
+          Что (необязательно)
+          <input id="mm-note" type="text" value={note} placeholder="Например, композит" onInput={(e) => setNote((e.currentTarget as HTMLInputElement).value)} />
+        </label>
+      </div>
+      <button type="button" class="btn btn-primary" style={{ width: '100%' }} disabled={!amount} onClick={add}>
+        + Добавить{amount ? ' ' + rub(amount) : ''}
+      </button>
+
+      {items.length > 0 && (
+        <>
+          <h3 class="sheet-h3">Внесено за {monthWord(month)}</h3>
+          <div class="cost-list">
+            {[...items].reverse().map((i) => (
+              <div key={i.id} class="cost-row">
+                <div>
+                  <div>{KIND_WORD[i.kind]}{i.note ? ' · ' + i.note : ''}</div>
+                  <div class="hint" style={{ margin: 0 }}>{i.date ? shortDate(i.date) : 'внесено раньше'}</div>
+                </div>
+                <b class="num">{rub(i.amount)}</b>
+                <button
+                  type="button"
+                  class="cost-del"
+                  aria-label={'Убрать ' + KIND_WORD[i.kind].toLowerCase() + ' ' + rub(i.amount)}
+                  onClick={() => commit(removeMonthCost(data.value!, month, i.id), 'Убрано: ' + KIND_WORD[i.kind].toLowerCase() + ' ' + rub(i.amount))}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
       {current !== undefined && (
         <button
           type="button"
@@ -47,12 +104,13 @@ export function MaterialsSheet({ month, onClose }: { month: string; onClose: () 
             onClose();
           }}
         >
-          Убрать суммы
+          Убрать все суммы за месяц
         </button>
       )}
     </Sheet>
   );
 }
+
 
 /**
  * Какой месяц пора закрыть: в последние 3 дня месяца — текущий, в первые 10 дней — прошлый,

@@ -10,6 +10,8 @@ import {
   deleteService,
   saveExpense,
   setMonthMaterials,
+  addMonthCost,
+  removeMonthCost,
   updateCosts,
   openWithService,
   updateService,
@@ -82,6 +84,28 @@ describe('подтверждение, приём, перенос, отмена',
     expect(d.monthMaterials).toEqual({ '2026-12': { materials: 31250, lab: 10000 } });
     d = setMonthMaterials(d, '2026-12', null);
     expect(d.monthMaterials).toEqual({});
+  });
+
+  it('покупки за месяц складываются сами, лишнюю можно убрать', () => {
+    let d = addMonthCost(base(), '2026-12', { date: '2026-12-16', kind: 'materials', amount: 25000 });
+    d = addMonthCost(d, '2026-12', { date: '2026-12-17', kind: 'materials', amount: 7000, note: ' композит ' });
+    d = addMonthCost(d, '2026-12', { date: '2026-12-17', kind: 'lab', amount: 12000 });
+    expect(d.monthMaterials['2026-12']).toMatchObject({ materials: 32000, lab: 12000 });
+    expect(d.monthMaterials['2026-12']!.items![1]!.note).toBe('композит');
+    // переживает сохранение и чтение
+    expect(validateData(JSON.parse(JSON.stringify(d))).monthMaterials['2026-12']).toEqual(d.monthMaterials['2026-12']);
+    const first = d.monthMaterials['2026-12']!.items![0]!.id;
+    d = removeMonthCost(d, '2026-12', first);
+    expect(d.monthMaterials['2026-12']).toMatchObject({ materials: 7000, lab: 12000 });
+    for (const i of d.monthMaterials['2026-12']!.items!) d = removeMonthCost(d, '2026-12', i.id);
+    expect(d.monthMaterials).toEqual({});
+  });
+
+  it('к сумме, внесённой раньше одной строкой, новая покупка прибавляется', () => {
+    let d = setMonthMaterials(base(), '2026-12', { materials: 25000, lab: 5000 });
+    d = addMonthCost(d, '2026-12', { date: '2026-12-17', kind: 'materials', amount: 3000 });
+    expect(d.monthMaterials['2026-12']).toMatchObject({ materials: 28000, lab: 5000 });
+    expect(d.monthMaterials['2026-12']!.items!.map((i) => i.date)).toEqual(['', '', '2026-12-17']);
   });
 
   it('старая копия с одной суммой за месяц читается как материалы, лаборатория 0', () => {

@@ -2,7 +2,8 @@
 // Цель — не пустить в приложение битые данные, которые сломают расчёты.
 
 import { defaultServices } from '../app/priceList';
-import type { AppData, Appointment, AppointmentStatus, MonthCosts, MonthlyExpense, PatientInfo, PastTreatment, Xray, Payment, Plan, PlanItem, PlanStep, Service, Settings } from '../calc/types';
+import { costsFromItems } from '../calc/costs';
+import type { AppData, Appointment, AppointmentStatus, CostItem, MonthCosts, MonthlyExpense, PatientInfo, PastTreatment, Xray, Payment, Plan, PlanItem, PlanStep, Service, Settings } from '../calc/types';
 
 /** Налог в месяц — прочий расход врача (решил владелец 16.12.2026). */
 export const TAX_EXPENSE: MonthlyExpense = { id: 'tax', name: 'Налог', amount: 13000 };
@@ -200,7 +201,17 @@ function monthMap(x: unknown): Record<string, MonthCosts> {
     if (!/^\d{4}-\d{2}$/.test(k)) fail(w);
     // Первая версия хранила одно число — это материалы, лаборатория 0.
     if (typeof v === 'number' && Number.isFinite(v) && v >= 0) out[k] = { materials: v, lab: 0 };
-    else if (isObj(v)) out[k] = { materials: num(v, 'materials', w), lab: num(v, 'lab', w) };
+    else if (isObj(v) && v.items !== undefined) {
+      // Список покупок (решено 17.12.2026): суммы пересчитываются по нему.
+      if (!Array.isArray(v.items)) fail(w);
+      const items: CostItem[] = v.items.map((i: unknown) => {
+        if (!isObj(i)) fail(w);
+        const kind = i.kind === 'lab' ? 'lab' : i.kind === 'materials' ? 'materials' : fail(w);
+        const note = optStr(i, 'note', w);
+        return { id: str(i, 'id', w), date: str(i, 'date', w, /^(\d{4}-\d{2}-\d{2})?$/), kind, amount: num(i, 'amount', w), ...(note ? { note } : {}) };
+      });
+      out[k] = costsFromItems(items);
+    } else if (isObj(v)) out[k] = { materials: num(v, 'materials', w), lab: num(v, 'lab', w) };
     else fail(w);
   }
   return out;

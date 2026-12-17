@@ -2,7 +2,8 @@
 // так работает кнопка «Отменить» — достаточно вернуть прежнюю копию.
 
 import { debt } from '../calc/calc';
-import type { AppData, Appointment, IsoDate, MonthCosts } from '../calc/types';
+import { costsFromItems } from '../calc/costs';
+import type { AppData, Appointment, CostItem, IsoDate, MonthCosts } from '../calc/types';
 
 export const newId = (): string =>
   globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -314,5 +315,36 @@ export function setMonthMaterials(data: AppData, month: string, costs: MonthCost
   const r = (n: number) => Math.max(0, Math.round(n || 0));
   if (costs === null) delete d.monthMaterials[month];
   else d.monthMaterials[month] = { materials: r(costs.materials), lab: r(costs.lab) };
+  return d;
+}
+
+
+/** Покупки месяца; старые суммы без списка показываются строками «внесено раньше». */
+export function costItems(c: MonthCosts | undefined): CostItem[] {
+  if (!c) return [];
+  if (c.items) return c.items;
+  const out: CostItem[] = [];
+  if (c.materials > 0) out.push({ id: 'old-materials', date: '', kind: 'materials', amount: c.materials });
+  if (c.lab > 0) out.push({ id: 'old-lab', date: '', kind: 'lab', amount: c.lab });
+  return out;
+}
+
+/** Добавить покупку материалов или лаборатории к месяцу: сумма месяца складывается сама. */
+export function addMonthCost(data: AppData, month: string, item: Omit<CostItem, 'id'>): AppData {
+  const d = clone(data);
+  d.monthMaterials = { ...(d.monthMaterials ?? {}) };
+  const note = item.note?.trim();
+  const next: CostItem = { id: newId(), date: item.date, kind: item.kind, amount: Math.max(0, Math.round(item.amount || 0)), ...(note ? { note } : {}) };
+  d.monthMaterials[month] = costsFromItems([...costItems(d.monthMaterials[month]), next]);
+  return d;
+}
+
+/** Убрать одну покупку. Если покупок не осталось — месяц снова «не внесён». */
+export function removeMonthCost(data: AppData, month: string, id: string): AppData {
+  const d = clone(data);
+  d.monthMaterials = { ...(d.monthMaterials ?? {}) };
+  const rest = costItems(d.monthMaterials[month]).filter((i) => i.id !== id);
+  if (rest.length) d.monthMaterials[month] = costsFromItems(rest);
+  else delete d.monthMaterials[month];
   return d;
 }

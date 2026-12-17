@@ -115,6 +115,17 @@ export interface AppData {
 export interface MonthCosts {
   materials: number;
   lab: number;
+  /** Отдельные покупки за месяц; если есть, materials и lab — их суммы (решено 17.12.2026). */
+  items?: CostItem[];
+}
+
+export interface CostItem {
+  id: string;
+  /** Дата внесения 'ГГГГ-ММ-ДД'; пусто — сумма, внесённая раньше одной строкой. */
+  date: string;
+  kind: 'materials' | 'lab';
+  amount: number;
+  note?: string;
 }
 
 export interface PatientInfo {
