@@ -8,7 +8,10 @@ import './styles.css';
 import { render } from 'preact';
 import { App } from './app/App';
 import { init } from './app/store';
+import { restoreNav } from './app/nav';
 
+// После обновления страницы — тот же раздел, карточка, план и день.
+restoreNav();
 void init();
 render(<App />, document.getElementById('app')!);
 
