@@ -4,6 +4,8 @@
 import type { AppData } from '../calc/types';
 import { SCHEMA, loadMeta, saveData, saveMeta } from './db';
 import { DataError, validateData } from './validate';
+import { exportImages, importImages } from './images';
+import { allXrayIds } from '../app/patients';
 
 const APP = 'chistymi-za-den';
 
@@ -12,6 +14,14 @@ interface BackupFile {
   schema: number;
   savedAt: string;
   data: AppData;
+  /** Картинки снимков: номер снимка → data:image/...;base64. В копиях до снимков поля нет. */
+  images?: Record<string, string>;
+}
+
+export interface ReadBackup {
+  data: AppData;
+  savedAt: string;
+  images: Record<string, string>;
 }
 
 /** Через сколько дней без копии напоминать о ней. */
@@ -21,13 +31,14 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const localDate = (d: Date) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 
 /** Готовит текст файла и его имя, например «chistymi-kopiya-2026-12-16.json». */
-export function makeBackup(data: AppData, now = new Date()): { name: string; text: string } {
+export function makeBackup(data: AppData, now = new Date(), images: Record<string, string> = {}): { name: string; text: string } {
   const file: BackupFile = { app: APP, schema: SCHEMA, savedAt: now.toISOString(), data: validateData(data) };
+  if (Object.keys(images).length) file.images = images;
   return { name: 'chistymi-kopiya-' + localDate(now) + '.json', text: JSON.stringify(file) };
 }
 
 /** Читает текст файла копии. Бросает DataError с понятным врачу текстом, если файл не подходит. */
-export function readBackup(text: string): { data: AppData; savedAt: string } {
+export function readBackup(text: string): ReadBackup {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -41,7 +52,15 @@ export function readBackup(text: string): { data: AppData; savedAt: string } {
   if (typeof f.schema !== 'number' || f.schema > SCHEMA) {
     throw new DataError('Копия сделана более новой версией приложения. Обновите страницу и попробуйте снова.');
   }
-  return { data: validateData(f.data), savedAt: typeof f.savedAt === 'string' ? f.savedAt : '' };
+  const images: Record<string, string> = {};
+  if (f.images !== undefined) {
+    if (typeof f.images !== 'object' || f.images === null) throw new DataError('Файл копии повреждён: снимки.');
+    for (const [id, url] of Object.entries(f.images)) {
+      if (typeof url !== 'string' || !url.startsWith('data:image/')) throw new DataError('Файл копии повреждён: снимки.');
+      images[id] = url;
+    }
+  }
+  return { data: validateData(f.data), savedAt: typeof f.savedAt === 'string' ? f.savedAt : '', images };
 }
 
 /** Сколько полных дней прошло с последней копии; null, если копии не было. */
@@ -68,7 +87,7 @@ export type ExportResult = 'shared' | 'downloaded' | 'cancelled';
  * Где меню нет (компьютер), файл просто скачивается.
  */
 export async function exportBackup(data: AppData): Promise<ExportResult> {
-  const { name, text } = makeBackup(data);
+  const { name, text } = makeBackup(data, new Date(), await exportImages(allXrayIds(data)));
   const file = new File([text], name, { type: 'application/json' });
 
   let result: ExportResult;
@@ -95,7 +114,8 @@ export async function exportBackup(data: AppData): Promise<ExportResult> {
 
 /** Проверяет файл и заменяет им все данные на телефоне. Вызывать после подтверждения врача. */
 export async function restoreBackup(file: File): Promise<AppData> {
-  const { data } = readBackup(await file.text());
+  const { data, images } = readBackup(await file.text());
+  await importImages(images);
   await saveData(data);
   return data;
 }

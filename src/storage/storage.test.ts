@@ -4,6 +4,7 @@ import type { AppData } from '../calc/types';
 import { daysSinceBackup, makeBackup, needsBackup, readBackup, restoreBackup } from './backup';
 import { SCHEMA, closeDb, loadData, loadMeta, saveData, saveMeta } from './db';
 import { DataError, emptyData, validateData } from './validate';
+import { cleanupImages, getImage, putImage } from './images';
 
 // Вымышленные данные.
 function sample(): AppData {
@@ -145,5 +146,32 @@ describe('напоминание о копии', () => {
     expect(needsBackup(sample(), undefined, now)).toBe(true);
     expect(needsBackup(sample(), '2026-12-12T12:00:00Z', now)).toBe(false);
     expect(needsBackup(sample(), '2026-12-09T12:00:00Z', now)).toBe(true);
+  });
+});
+
+describe('снимки', () => {
+  it('картинка сохраняется и читается; лишние убираются при уборке', async () => {
+    await putImage('x1', new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' }));
+    await putImage('x2', new Blob([new Uint8Array([4])], { type: 'image/jpeg' }));
+    const b = await getImage('x1');
+    expect(b?.type).toBe('image/jpeg');
+    expect([...new Uint8Array(await b!.arrayBuffer())]).toEqual([1, 2, 3]);
+    await cleanupImages(['x1']);
+    expect(await getImage('x2')).toBeUndefined();
+    expect(await getImage('x1')).toBeDefined();
+  });
+
+  it('копия со снимками: картинки возвращаются на телефон', async () => {
+    const d = sample();
+    d.patientInfo = { 'p:0000000000': { xrays: [{ id: 'x1', date: '2026-12-16', caption: 'ОПТГ' }] } };
+    const { name, text } = makeBackup(d, new Date('2026-12-16T10:00:00Z'), { x1: 'data:image/jpeg;base64,AQID' });
+    expect(readBackup(text).images).toEqual({ x1: 'data:image/jpeg;base64,AQID' });
+    await restoreBackup(new File([text], name));
+    expect((await loadData()).patientInfo['p:0000000000']!.xrays![0]!.caption).toBe('ОПТГ');
+    expect([...new Uint8Array(await (await getImage('x1'))!.arrayBuffer())]).toEqual([1, 2, 3]);
+  });
+
+  it('копия без снимков (старая) читается', () => {
+    expect(readBackup(makeBackup(sample()).text).images).toEqual({});
   });
 });

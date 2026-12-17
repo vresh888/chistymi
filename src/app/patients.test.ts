@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppData } from '../calc/types';
 import { emptyData } from '../storage/validate';
 import { acceptVisit, addAppointment, cancelVisit } from './actions';
-import { editPatient, findPatient, matchesQuery, nameKey, normPhone, patientOfAppointment, patientOfPlan, patients, setPatientInfo, splitName } from './patients';
+import { addXrays, allXrayIds, editPatient, findPatient, matchesQuery, removeXray, updateXray, nameKey, normPhone, patientOfAppointment, patientOfPlan, patients, setPatientInfo, splitName } from './patients';
 import { addItem, addPlan, bookStep } from './plans';
 
 const TODAY = '2026-12-16';
@@ -157,5 +157,39 @@ describe('поиск и правка', () => {
   it('ФИО для нового плана', () => {
     expect(splitName('Орлова Марина')).toEqual({ lastName: 'Орлова', firstName: 'Марина', middleName: '' });
     expect(splitName('Игорь М.')).toEqual({ lastName: 'Игорь М.', firstName: '', middleName: '' });
+  });
+});
+
+describe('снимки в карточке', () => {
+  it('добавить, подписать, убрать; снимки идут за пациентом, когда у него появился телефон', () => {
+    let d = visit(base(), 'Игорь М.', undefined, '2026-12-02').data;
+    let key = patients(d, TODAY)[0]!.key;
+    expect(key.startsWith('n:')).toBe(true);
+    d = addXrays(d, key, [{ id: 'x1', date: '2026-12-02', caption: 'ОПТГ' }, { id: 'x2', date: '2026-12-16' }], TODAY);
+    // Новые сверху.
+    expect(findPatient(d, key, TODAY)!.info.xrays!.map((x) => x.id)).toEqual(['x2', 'x1']);
+    d = updateXray(d, key, 'x2', { date: '2026-12-15', caption: ' зуб 36 ' }, TODAY);
+    expect(findPatient(d, key, TODAY)!.info.xrays![0]).toEqual({ id: 'x2', date: '2026-12-15', caption: 'зуб 36' });
+
+    const r = editPatient(d, key, { name: 'Игорь М.', phone: '+7 900 555 11 22' }, TODAY);
+    d = r.data;
+    key = r.key;
+    expect(key).toBe('p:9005551122');
+    expect(findPatient(d, key, TODAY)!.info.xrays).toHaveLength(2);
+    expect(allXrayIds(d).sort()).toEqual(['x1', 'x2']);
+
+    d = removeXray(d, key, 'x1', TODAY);
+    expect(allXrayIds(d)).toEqual(['x2']);
+    d = removeXray(d, key, 'x2', TODAY);
+    expect(d.patientInfo).toEqual({});
+  });
+
+  it('примечание и аллергия не стирают снимки', () => {
+    let d = visit(base(), 'Анна К.', '+7 900 000 00 01', '2026-12-02').data;
+    const key = 'p:9000000001';
+    d = addXrays(d, key, [{ id: 'x1', date: '2026-12-02' }], TODAY);
+    const p = findPatient(d, key, TODAY)!;
+    d = setPatientInfo(d, key, { ...p.info, note: 'заметка', allergy: true });
+    expect(findPatient(d, key, TODAY)!.info.xrays).toEqual([{ id: 'x1', date: '2026-12-02' }]);
   });
 });

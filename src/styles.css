@@ -411,3 +411,34 @@ input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--warn); }
 .dp-head select { min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); padding: 0 10px; font-weight: 600; }
 .dp-day.dp-shift { background: var(--tile); box-shadow: inset 0 0 0 1.5px var(--navy2); }
 .dp-day.on { background: var(--navy); color: #fff; }
+/* Снимки в карточке пациента. */
+.xr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.xr-thumb { display: flex; flex-direction: column; gap: 4px; text-align: left; min-width: 0; }
+.xr-thumb img, .xr-thumb .xr-missing { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: #1d2a3f; display: grid; place-items: center; color: #c9d3e3; font-size: 12px; }
+.xr-cap { display: flex; flex-direction: column; font-size: 12px; line-height: 1.25; color: var(--dim); min-width: 0; }
+.xr-cap b { color: var(--ink); font-weight: 600; }
+.xr-cap span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xr-previews { display: flex; gap: 8px; overflow-x: auto; }
+.xr-previews img { height: 120px; max-width: 70%; border-radius: 12px; object-fit: cover; background: #1d2a3f; }
+dialog.xr-viewer { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); border: 0; background: #0b1b33; color: #fff; display: flex; flex-direction: column; }
+dialog.xr-viewer:not([open]) { display: none; }
+dialog.xr-viewer::backdrop { background: #0b1b33; }
+.xr-top { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+dialog.xr-viewer .icon-btn { background: rgba(255,255,255,.14); color: #fff; border: 0; }
+.xr-title { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; color: #c9d3e3; }
+.xr-title b { font-size: 16px; color: #fff; }
+.xr-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xr-count { font-size: 13px; color: #c9d3e3; }
+.xr-stage { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; overflow: hidden; }
+.xr-stage img { max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; }
+.xr-stage.zoom { overflow: auto; place-items: start; -webkit-overflow-scrolling: touch; }
+.xr-stage.zoom img { max-width: none; max-height: none; width: 250%; cursor: zoom-out; }
+.xr-stage .xr-missing { color: #c9d3e3; padding: 24px; text-align: center; }
+.xr-prev, .xr-next { position: absolute; top: 50%; transform: translateY(-50%); }
+.xr-prev { left: 8px; }
+.xr-next { right: 8px; }
+.xr-prev:disabled, .xr-next:disabled { opacity: .3; }
+.xr-hint { text-align: center; font-size: 12px; color: #8a93a3; padding: 6px 0; }
+.xr-actions { display: flex; gap: 8px; padding: 8px 12px 14px; }
+dialog.xr-viewer .xr-actions .btn { flex: 1; background: rgba(255,255,255,.14); color: #fff; border: 0; }
+dialog.xr-viewer .xr-actions .xr-del { color: #ffb3b3; }

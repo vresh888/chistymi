@@ -13,6 +13,7 @@ import { planOfAppointment, planSummary, stepState } from '../app/plans';
 import { commit, data } from '../app/store';
 import { IconLeft } from '../ui/icons';
 import { Sheet } from '../ui/Sheet';
+import { XraySection } from '../ui/Xrays';
 
 type Filter = 'all' | 'plan' | 'debt';
 
@@ -216,6 +217,8 @@ function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string })
         {p.info.allergy === undefined && <p class="hint" style={{ marginTop: 8 }}>Аллергия не указана — отметьте в «Изменить».</p>}
         {p.info.allergy === false && <p class="hint" style={{ marginTop: 8 }}>Аллергии нет.</p>}
       </section>
+
+      <XraySection d={d} p={p} today={today} />
 
       {p.next && (
         <button type="button" class="card plan-card" style={{ marginBottom: 10 }} onClick={() => goToDay(p.next!.date)}>

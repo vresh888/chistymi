@@ -119,4 +119,14 @@ export interface PatientInfo {
   allergyNote?: string;
   /** Примечание к карточке. */
   note?: string;
+  /** Снимки: здесь только дата и подпись, сама картинка лежит отдельно (src/storage/images.ts). */
+  xrays?: Xray[];
+}
+
+export interface Xray {
+  id: string;
+  /** Дата снимка. */
+  date: IsoDate;
+  /** Подпись: «ОПТГ», «зуб 36 до лечения». */
+  caption?: string;
 }

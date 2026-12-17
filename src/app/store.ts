@@ -5,6 +5,8 @@ import type { AppData } from '../calc/types';
 import { defaultServices } from './priceList';
 import { loadData, loadMeta, requestPersistence, saveData, saveMeta, type Meta } from '../storage/db';
 import { withTax } from '../storage/validate';
+import { cleanupImages } from '../storage/images';
+import { allXrayIds } from './patients';
 
 export const data = signal<AppData | null>(null);
 export const meta = signal<Meta>({});
@@ -70,6 +72,8 @@ export async function init(): Promise<void> {
       }
     }
     data.value = d;
+    // Картинки снимков, удалённых из карточек, стираем при запуске (до этого их можно было вернуть «Отменить»).
+    void cleanupImages(allXrayIds(d)).catch(console.error);
   } catch (e) {
     loadError.value = e instanceof Error ? e.message : String(e);
   }

@@ -2,7 +2,7 @@
 // Цель — не пустить в приложение битые данные, которые сломают расчёты.
 
 import { defaultServices } from '../app/priceList';
-import type { AppData, Appointment, AppointmentStatus, MonthCosts, MonthlyExpense, PatientInfo, Payment, Plan, PlanItem, PlanStep, Service, Settings } from '../calc/types';
+import type { AppData, Appointment, AppointmentStatus, MonthCosts, MonthlyExpense, PatientInfo, Xray, Payment, Plan, PlanItem, PlanStep, Service, Settings } from '../calc/types';
 
 /** Налог в месяц — прочий расход врача (решил владелец 16.12.2026). */
 export const TAX_EXPENSE: MonthlyExpense = { id: 'tax', name: 'Налог', amount: 13000 };
@@ -219,6 +219,16 @@ function patientInfoMap(x: unknown): Record<string, PatientInfo> {
     const note = optStr(v, 'note', w);
     if (allergyNote) info.allergyNote = allergyNote;
     if (note) info.note = note;
+    if (v.xrays !== undefined) {
+      if (!Array.isArray(v.xrays)) fail(w + ': снимки');
+      info.xrays = v.xrays.map((x: unknown) => {
+        if (!isObj(x)) fail(w + ': снимки');
+        const r: Xray = { id: str(x, 'id', w), date: str(x, 'date', w, /^\d{4}-\d{2}-\d{2}$/) };
+        const caption = optStr(x, 'caption', w);
+        if (caption) r.caption = caption;
+        return r;
+      });
+    }
     out[k] = info;
   }
   return out;

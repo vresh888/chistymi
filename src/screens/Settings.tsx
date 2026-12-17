@@ -7,7 +7,8 @@ import { deleteExpense, saveExpense, updateCosts, type CostsInput } from '../app
 import { commit, data, flush, meta, replaceAll, showToast } from '../app/store';
 import { IconPlus, IconRight } from '../ui/icons';
 import { MoneyInput } from '../ui/MoneyInput';
-import { daysSinceBackup, exportBackup, needsBackup, readBackup } from '../storage/backup';
+import { daysSinceBackup, exportBackup, needsBackup, readBackup, type ReadBackup } from '../storage/backup';
+import { importImages } from '../storage/images';
 import { loadMeta } from '../storage/db';
 import { DEFAULT_CONSENT } from '../app/planPdf';
 import { Sheet } from '../ui/Sheet';
@@ -221,7 +222,7 @@ function ConsentSection() {
 export function SettingsScreen() {
   const d = data.value!;
   const fileRef = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState<{ data: typeof d; savedAt: string } | null>(null);
+  const [pending, setPending] = useState<ReadBackup | null>(null);
   const overdue = needsBackup(d, meta.value.lastBackupAt);
 
   async function backupNow() {
@@ -258,7 +259,7 @@ export function SettingsScreen() {
       <section class={'notice' + (overdue ? ' notice-warn' : '')} aria-labelledby="backup-title">
         <h2 id="backup-title" style={{ fontSize: 17 }}>Резервная копия</h2>
         <p class="hint" style={overdue ? { color: 'var(--ink)' } : undefined}>
-          Все записи хранятся только на этом телефоне. Сохраняйте копию раз в неделю: в «Файлы» или себе в Telegram.{' '}
+          Все записи хранятся только на этом телефоне. Сохраняйте копию раз в неделю: в «Файлы» или себе в Telegram. Снимки тоже попадают в копию, поэтому файл может быть большим.{' '}
           {lastBackupText(meta.value.lastBackupAt)}
         </p>
         <div class="btn-row" style={{ flexDirection: 'column' }}>
@@ -286,11 +287,17 @@ export function SettingsScreen() {
           subtitle={
             'Копия от ' +
             (pending.savedAt ? new Date(pending.savedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) : 'неизвестной даты') +
-            ': записей ' + pending.data.appointments.length + ', услуг ' + pending.data.services.length + '.'
+            ': записей ' + pending.data.appointments.length + ', услуг ' + pending.data.services.length + (Object.keys(pending.images).length ? ', снимков ' + Object.keys(pending.images).length : '') + '.'
           }
           confirmLabel="Да, заменить"
           onClose={() => setPending(null)}
-          onConfirm={() => {
+          onConfirm={async () => {
+            try {
+              await importImages(pending.images);
+            } catch {
+              showToast('Не получилось восстановить снимки');
+              return;
+            }
             replaceAll(pending.data);
             setPending(null);
             showToast('Данные восстановлены из копии');

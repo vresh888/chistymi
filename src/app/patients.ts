@@ -5,7 +5,7 @@
 // присоединяются по имени: «Орлова М.» = «Орлова Марина» = план «Орлова Марина Ивановна».
 
 import { debt, paid } from '../calc/calc';
-import type { AppData, Appointment, IsoDate, PatientInfo, Plan } from '../calc/types';
+import type { AppData, Appointment, IsoDate, PatientInfo, Plan, Xray } from '../calc/types';
 import { fullName } from './plans';
 
 export interface Patient {
@@ -247,10 +247,12 @@ export function editPatient(data: AppData, key: string, input: { name: string; p
   if (p.info.allergy === undefined && other.allergy !== undefined) merged.allergy = other.allergy;
   if (p.info.allergy !== true && other.allergy === true) Object.assign(merged, { allergy: true, ...(other.allergyNote ? { allergyNote: other.allergyNote } : {}) });
   if (other.note && p.info.note && other.note !== p.info.note) merged.note = p.info.note + '\n' + other.note;
+  const xr = [...(p.info.xrays ?? []), ...(other.xrays ?? []).filter((x) => !p.info.xrays?.some((y) => y.id === x.id))];
+  if (xr.length) merged.xrays = xr;
   return { data: setPatientInfo(cleaned, finalKey, merged), key: finalKey };
 }
 
-const isEmptyInfo = (i: PatientInfo) => i.allergy === undefined && !i.note && !i.allergyNote;
+const isEmptyInfo = (i: PatientInfo) => i.allergy === undefined && !i.note && !i.allergyNote && !i.xrays?.length;
 
 /** Записать аллергию и примечание в карточку. Старые копии под прежними адресами убираются. */
 export function setPatientInfo(data: AppData, key: string, info: PatientInfo): AppData {
@@ -262,8 +264,36 @@ export function setPatientInfo(data: AppData, key: string, info: PatientInfo): A
   if (info.allergy !== undefined) clean.allergy = info.allergy;
   if (info.allergy && info.allergyNote?.trim()) clean.allergyNote = info.allergyNote.trim();
   if (info.note?.trim()) clean.note = info.note.trim();
+  if (info.xrays?.length) clean.xrays = [...info.xrays].sort((a, b) => b.date.localeCompare(a.date));
   if (!isEmptyInfo(clean)) d.patientInfo[key] = clean;
   return d;
+}
+
+// ---------- Снимки ----------
+
+/** Добавить снимки в карточку (картинки к этому моменту уже сохранены, см. src/storage/images.ts). */
+export function addXrays(data: AppData, key: string, xrays: Xray[], today: IsoDate): AppData {
+  const info = findPatient(data, key, today)?.info ?? {};
+  return setPatientInfo(data, key, { ...info, xrays: [...(info.xrays ?? []), ...xrays] });
+}
+
+/** Поменять дату или подпись снимка. */
+export function updateXray(data: AppData, key: string, id: string, patch: { date: IsoDate; caption: string }, today: IsoDate): AppData {
+  const info = findPatient(data, key, today)?.info ?? {};
+  const caption = patch.caption.trim();
+  const xrays = (info.xrays ?? []).map((x) => (x.id === id ? { id, date: patch.date, ...(caption ? { caption } : {}) } : x));
+  return setPatientInfo(data, key, { ...info, xrays });
+}
+
+/** Убрать снимок из карточки. Картинка стирается позже, при запуске, — чтобы работала «Отменить». */
+export function removeXray(data: AppData, key: string, id: string, today: IsoDate): AppData {
+  const info = findPatient(data, key, today)?.info ?? {};
+  return setPatientInfo(data, key, { ...info, xrays: (info.xrays ?? []).filter((x) => x.id !== id) });
+}
+
+/** Номера всех снимков в данных — что хранить и что класть в резервную копию. */
+export function allXrayIds(data: AppData): string[] {
+  return Object.values(data.patientInfo ?? {}).flatMap((i) => (i.xrays ?? []).map((x) => x.id));
 }
 
 /** Разложить «Орлова Марина» на фамилию и имя для нового плана. «Игорь М.» — в фамилию целиком. */

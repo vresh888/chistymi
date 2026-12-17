@@ -56,7 +56,7 @@ export async function closeDb(): Promise<void> {
   }
 }
 
-async function get<T>(key: string): Promise<T | undefined> {
+export async function get<T>(key: string): Promise<T | undefined> {
   const db = await open();
   return new Promise((resolve, reject) => {
     const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
@@ -65,7 +65,7 @@ async function get<T>(key: string): Promise<T | undefined> {
   });
 }
 
-async function put(key: string, value: unknown): Promise<void> {
+export async function put(key: string, value: unknown): Promise<void> {
   const db = await open();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
@@ -74,6 +74,28 @@ async function put(key: string, value: unknown): Promise<void> {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error ?? new Error('Запись прервана'));
+  });
+}
+
+/** Удалить записи по ключам. */
+export async function del(keys: string[]): Promise<void> {
+  if (!keys.length) return;
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    for (const k of keys) tx.objectStore(STORE).delete(k);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Все ключи хранилища (для уборки снимков, которых больше нет в данных). */
+export async function keys(): Promise<string[]> {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(STORE, 'readonly').objectStore(STORE).getAllKeys();
+    req.onsuccess = () => resolve(req.result.map(String));
+    req.onerror = () => reject(req.error);
   });
 }
 
