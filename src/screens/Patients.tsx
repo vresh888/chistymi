@@ -84,7 +84,7 @@ function PatientList({ d, today }: { d: AppData; today: string }) {
         ))}
       </div>
 
-      {all.length === 0 && <div class="empty">Пациентов пока нет. Карточка появится сама, когда вы запишете пациента на экране «День» или составите план. Пациента, который лечился у вас раньше, заведите кнопкой «+ Новый».</div>}
+      {all.length === 0 && <div class="empty">Пациентов пока нет. Карточка появится сама, когда вы запишете пациента на экране «День» или составите план. Пациента без записи на приём заведите кнопкой «+ Новый».</div>}
       {all.length > 0 && list.length === 0 && <p class="empty">Никого не нашлось.</p>}
 
       <div class="list">
@@ -98,7 +98,7 @@ function PatientList({ d, today }: { d: AppData; today: string }) {
               {p.last
                 ? 'Последний визит: ' + shortDate(p.last.date) + ' · визитов ' + p.done
                 : p.past[0]
-                  ? 'Лечился раньше: ' + dateY(p.past[0].date, today) + (p.next ? ' · визит впереди' : '')
+                  ? 'Ранее проведённое лечение: ' + dateY(p.past[0].date, today) + (p.next ? ' · визит впереди' : '')
                   : p.next
                     ? 'Первый визит впереди'
                     : 'Визитов пока не было'}
@@ -327,14 +327,14 @@ function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string })
       )}
 
       <div class="card-line" style={{ margin: '18px 4px 8px' }}>
-        <h2 class="pt-h" style={{ margin: 0 }}>Сделано раньше{p.past.length ? ' · ' + p.past.length : ''}</h2>
-        <button type="button" class="link-btn" onClick={() => setPastEdit('new')}>
-          + Добавить
+        <h2 class="pt-h" style={{ margin: 0, fontSize: 17, whiteSpace: 'nowrap' }}>Ранее проведённое лечение{p.past.length ? ' · ' + p.past.length : ''}</h2>
+        <button type="button" class="link-btn" style={{ whiteSpace: 'nowrap', marginLeft: 8 }} onClick={() => setPastEdit('new')}>
+          + Внести
         </button>
       </div>
       {p.past.length === 0 ? (
         <button type="button" class="empty" style={{ width: '100%', textAlign: 'left' }} onClick={() => setPastEdit('new')}>
-          Лечение, которое этому пациенту делали до приложения: дата, работа, зуб. Хранится в карточке для истории, в доход и «Итоги» не входит.
+          Дата, объём работ, зубы. В доход и «Итоги» не входит.
         </button>
       ) : (
         <div class="card" style={{ display: 'block', padding: '2px 16px' }}>
@@ -351,7 +351,7 @@ function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string })
               </span>
               <span class="hist-r">
                 {x.price ? rub(x.price) : '—'}
-                <small>до приложения</small>
+                <small>ранее</small>
               </span>
             </button>
           ))}
@@ -364,12 +364,12 @@ function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string })
           today={today}
           onClose={() => setPastEdit(null)}
           onSave={(x, more) => {
-            if (pastEdit === 'new') commit(addPast(d, p.key, x, newId(), today), 'Лечение добавлено в карточку');
+            if (pastEdit === 'new') commit(addPast(d, p.key, x, newId(), today), 'Лечение внесено');
             else commit(updatePast(d, p.key, pastEdit.id, x, today), 'Изменения сохранены');
             if (!more) setPastEdit(null);
           }}
           onDelete={() => {
-            if (pastEdit !== 'new') commit(removePast(d, p.key, pastEdit.id, today), 'Удалено из карточки');
+            if (pastEdit !== 'new') commit(removePast(d, p.key, pastEdit.id, today), 'Лечение удалено');
             setPastEdit(null);
           }}
         />
@@ -398,7 +398,7 @@ function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string })
             {p.paid > 0 && <li>оплаты {rub(p.paid)}: они уйдут из «Чистыми» и «Итогов» тех дней</li>}
             {p.plans.length > 0 && <li>план лечения</li>}
             {(p.info.xrays?.length ?? 0) > 0 && <li>снимки: {p.info.xrays!.length}</li>}
-            {p.past.length > 0 && <li>лечение до приложения: {p.past.length}</li>}
+            {p.past.length > 0 && <li>ранее проведённое лечение: {p.past.length}</li>}
             {(p.info.note || p.info.allergy !== undefined) && <li>примечание и отметка об аллергии</li>}
           </ul>
           <p class="hint">Несколько секунд можно будет вернуть кнопкой «Отменить».</p>
@@ -508,7 +508,7 @@ function NewPatientSheet({ initialName, onClose, onSave }: { initialName: string
   return (
     <Sheet
       title="Новый пациент"
-      subtitle="Для того, кто лечился у вас до приложения. Когда вы его запишете, записи попадут в эту же карточку."
+      subtitle="Карточка без записи на приём. Будущие записи пациента попадут в неё же."
       confirmLabel="Создать карточку"
       confirmDisabled={!name.trim()}
       onClose={onClose}
@@ -555,8 +555,8 @@ function PastSheet({
 
   return (
     <Sheet
-      title={item ? 'Лечение до приложения' : 'Добавить лечение'}
-      subtitle={saved ? 'Добавлено: ' + saved + '. Можно вносить следующее.' : 'Для истории в карточке. В доход и «Итоги» не входит.'}
+      title={item ? 'Ранее проведённое лечение' : 'Внести проведённое лечение'}
+      subtitle={saved ? 'Внесено: ' + saved + '. Можно вносить следующее.' : 'В доход и «Итоги» не входит.'}
       confirmLabel="Сохранить"
       confirmDisabled={!ok}
       onClose={onClose}
@@ -567,7 +567,7 @@ function PastSheet({
         <input id="pa-date" type="date" value={date} max={today} onInput={(e) => setDate((e.target as HTMLInputElement).value)} />
       </label>
       <label class="field" for="pa-name">
-        Что сделано
+        Проведено
         <input id="pa-name" list="pa-services" autoComplete="off" value={name} placeholder="Начните вводить или выберите услугу" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
         <datalist id="pa-services">
           {d.services.map((s) => (
@@ -603,7 +603,7 @@ function PastSheet({
         </button>
       ) : (
         <button type="button" class="link-danger" onClick={onDelete}>
-          Удалить из карточки
+          Удалить запись о лечении
         </button>
       )}
     </Sheet>
