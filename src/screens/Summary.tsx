@@ -39,7 +39,7 @@ export function SummaryScreen() {
   const ranking = workRanking(d, today, 30);
   const topNet = Math.max(1, ...ranking.map((r) => r.revenue));
   const [month, setMonth] = useState(today.slice(0, 7));
-  const [matOpen, setMatOpen] = useState(false);
+  const [matOpen, setMatOpen] = useState<false | 'materials' | 'lab'>(false);
   const mr = monthResult(d, month, today);
   const owed = debtors(d);
   const forecast = plansForecast(d);
@@ -125,17 +125,17 @@ export function SummaryScreen() {
           {mr.costs === undefined ? (
             <div>
               <span>Материалы и лаборатория</span>
-              <button type="button" class="link-btn" onClick={() => setMatOpen(true)}>+ Внести</button>
+              <button type="button" class="cost-btn cost-add" onClick={() => setMatOpen('materials')}><span class="cost-plus" aria-hidden="true">+</span>Внести</button>
             </div>
           ) : (
             <>
               <div>
                 <span>Материалы</span>
-                <button type="button" class="link-btn num" onClick={() => setMatOpen(true)}>{rub(-mr.costs.materials)}</button>
+                <button type="button" class="cost-btn num" aria-label={'Материалы ' + rub(mr.costs.materials) + ', добавить'} onClick={() => setMatOpen('materials')}>{rub(-mr.costs.materials)}<span class="cost-plus" aria-hidden="true">+</span></button>
               </div>
               <div>
                 <span>Лаборатория</span>
-                <button type="button" class="link-btn num" onClick={() => setMatOpen(true)}>{rub(-mr.costs.lab)}</button>
+                <button type="button" class="cost-btn num" aria-label={'Лаборатория ' + rub(mr.costs.lab) + ', добавить'} onClick={() => setMatOpen('lab')}>{rub(-mr.costs.lab)}<span class="cost-plus" aria-hidden="true">+</span></button>
               </div>
             </>
           )}
@@ -147,7 +147,7 @@ export function SummaryScreen() {
           </p>
         )}
       </section>
-      {matOpen && <MaterialsSheet month={month} onClose={() => setMatOpen(false)} />}
+      {matOpen && <MaterialsSheet month={month} initialKind={matOpen} onClose={() => setMatOpen(false)} />}
 
       {forecast.booked + forecast.unbooked > 0 && (
         <section class="panel">

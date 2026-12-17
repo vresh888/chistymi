@@ -19,11 +19,11 @@ const KIND_WORD = { materials: 'Материалы', lab: 'Лаборатори�
  * Каждая покупка добавляется отдельно («+ Добавить»), суммы месяца складываются сами (решено 17.12.2026).
  * Внизу список покупок с датами, ошибочную можно убрать.
  */
-export function MaterialsSheet({ month, onClose }: { month: string; onClose: () => void }) {
+export function MaterialsSheet({ month, onClose, initialKind = 'materials' }: { month: string; onClose: () => void; initialKind?: CostItem['kind'] }) {
   const d = data.value!;
   const current = d.monthMaterials?.[month];
   const items = costItems(current);
-  const [kind, setKind] = useState<CostItem['kind']>('materials');
+  const [kind, setKind] = useState<CostItem['kind']>(initialKind);
   const [amount, setAmount] = useState(0);
   const [note, setNote] = useState('');
   // Что убрать — спрашиваем «Да, убрать»; плашки «Отменить» нет (решил владелец 17.12.2026).
