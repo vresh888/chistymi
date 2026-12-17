@@ -22,7 +22,6 @@ import {
   editPlan,
   isJaw,
   itemTotal,
-  JAWS,
   moveStep,
   parseTeeth,
   type PatientInput,
@@ -226,22 +225,26 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
       <div class="mouth">
         <Mouth milk={milk} selected={selected} marks={marks} onToggle={toggle} />
       </div>
-      <div class="jaw-chips" style={{ justifyContent: 'center', marginTop: 0 }}>
-        {JAWS.map((j) => (
-          <button type="button" class="pchip" onClick={() => setSheet({ kind: 'item', teeth: j, stepId: targetStep() })}>
-            {j === 'весь рот' ? j : j.replace(' челюсть', '')}
-          </button>
-        ))}
+      <div class="mouth-ctrl">
+        <button type="button" class="pchip caps" onClick={() => setSheet({ kind: 'item', teeth: 'весь рот', stepId: targetStep() })}>
+          Весь рот
+        </button>
         <button
           type="button"
-          class={'pchip' + (milk ? ' pchip-next' : '')}
-          aria-pressed={milk}
+          role="switch"
+          class="teeth-switch caps"
+          aria-checked={milk}
+          aria-label="Молочные зубы"
           onClick={() => {
             setMilk(!milk);
             setSelected([]);
           }}
         >
-          молочные
+          <span class={milk ? '' : 'on'}>Постоянные</span>
+          <span class="ts-track" aria-hidden="true">
+            <i />
+          </span>
+          <span class={milk ? 'on' : ''}>Молочные</span>
         </button>
       </div>
       <p class="hint" style={{ textAlign: 'center' }}>

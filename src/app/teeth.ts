@@ -102,56 +102,57 @@ export interface ArchTooth {
 export const ARCH_W = 343;
 export const ARCH_H = 400;
 
-/** Зубы на дуге: верхняя — дугой вверх, нижняя — вниз; вместе получается «рот». */
+/**
+ * Зубы «прямоугольником со срезанными углами» (выбрал владелец 17.12.2026): боковые зубы стоят
+ * вертикальными столбиками, клыки на углах, передние — прямой линией. Верхняя челюсть сверху,
+ * нижняя — зеркально снизу; слева правая сторона пациента, как врач его видит.
+ */
+const BOX_UPPER: Record<'perm' | 'milk', [number, number][]> = {
+  perm: [[60, 192], [60, 86], [106, 38], [237, 38], [283, 86], [283, 192]],
+  milk: [[84, 188], [84, 100], [124, 58], [219, 58], [259, 100], [259, 188]],
+};
+
 export function archLayout(milk: boolean): ArchTooth[] {
-  const cx = ARCH_W / 2;
-  const a = milk ? 118 : 142;
-  const b = milk ? 128 : 166;
-  const scale = milk ? 1.12 : 1;
+  const scale = milk ? 1.18 : 0.97;
   const out: ArchTooth[] = [];
+  const upper = BOX_UPPER[milk ? 'milk' : 'perm'];
   const rows = [
-    { teeth: milk ? UPPER_MILK : UPPER, cy: 190, dir: -1 },
-    { teeth: milk ? LOWER_MILK : LOWER, cy: 206, dir: 1 },
+    { teeth: milk ? UPPER_MILK : UPPER, line: upper, outward: -1 },
+    { teeth: milk ? LOWER_MILK : LOWER, line: upper.map(([x, y]) => [x, ARCH_H - y] as [number, number]), outward: 1 },
   ];
-  for (const { teeth, cy, dir } of rows) {
-    const N = 600;
-    const pts: [number, number, number][] = [];
-    const cum = [0];
-    for (let i = 0; i <= N; i++) {
-      const t = Math.PI - (Math.PI * i) / N;
-      pts.push([cx + a * Math.cos(t), cy + dir * b * Math.sin(t), t]);
-      if (i) cum.push(cum[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
+  for (const { teeth, line, outward } of rows) {
+    const segs: { x1: number; y1: number; x2: number; y2: number; len: number; from: number }[] = [];
+    let total = 0;
+    for (let i = 1; i < line.length; i++) {
+      const [x1, y1] = line[i - 1]!;
+      const [x2, y2] = line[i]!;
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      segs.push({ x1, y1, x2, y2, len, from: total });
+      total += len;
     }
-    const total = cum[N]!;
-    const gap = 1.6;
     const widths = teeth.map((n) => ARCH_SIZE[toothKind(n)][0] * scale);
-    const need = widths.reduce((s, w) => s + w, 0) + gap * (teeth.length - 1);
-    let s = (total - need) / 2;
+    const gap = (total - widths.reduce((a, w) => a + w, 0)) / (teeth.length + 1);
+    let pos = gap;
     teeth.forEach((n, i) => {
       const k = toothKind(n);
       const w = widths[i]!;
       const d = ARCH_SIZE[k][1] * scale;
-      const mid = s + w / 2;
-      s += w + gap;
-      let j = cum.findIndex((c) => c >= mid);
-      if (j < 0) j = N;
-      const [x, y, t] = pts[j]!;
-      out.push({
-        n,
-        x,
-        y,
-        angle: (Math.atan2(-dir * b * Math.cos(t), a * Math.sin(t)) * 180) / Math.PI,
-        w,
-        d,
-        r: k === 'molar' ? 9 : k === 'pre' ? 8 : 7,
-        lx: x + Math.cos(t) * 21,
-        ly: y + dir * Math.sin(t) * 23,
-      });
+      const c = pos + w / 2;
+      pos += w + gap;
+      const sg = segs.find((g) => c <= g.from + g.len) ?? segs[segs.length - 1]!;
+      const f = (c - sg.from) / sg.len;
+      const x = sg.x1 + (sg.x2 - sg.x1) * f;
+      const y = sg.y1 + (sg.y2 - sg.y1) * f;
+      const angle = (Math.atan2(sg.y2 - sg.y1, sg.x2 - sg.x1) * 180) / Math.PI;
+      // Номер — снаружи, по перпендикуляру к линии зубов.
+      const nx = -Math.sin((angle * Math.PI) / 180);
+      const ny = Math.cos((angle * Math.PI) / 180);
+      const off = (d / 2 + 11) * outward;
+      out.push({ n, x, y, angle, w, d, r: k === 'molar' ? 8 : 6, lx: x + nx * off, ly: y + ny * off });
     });
   }
   return out;
 }
-
 // ---------- Схема для PDF: зубы сбоку, как на бумажном бланке ----------
 
 function sidePath(k: ToothKind, w: number, h: number): string {

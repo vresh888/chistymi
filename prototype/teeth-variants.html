@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Схема зубов — варианты</title>
+<style>
+  :root { --navy: #0b1b33; --ink: #1d2a3f; --dim: #5a6679; --tile: #eef1f5; --line: #dfe5ee; --gum: #e3e9f2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #f7f8fa; }
+  header { padding: 22px 20px 6px; max-width: 1640px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  header p { margin: 0; color: var(--dim); font-size: 15px; max-width: 760px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 22px; padding: 18px 20px 40px; max-width: 1640px; margin: 0 auto; }
+  .variant { width: 375px; }
+  .variant h2 { font-size: 17px; margin: 0 0 2px; }
+  .variant .what { font-size: 13px; color: var(--dim); margin: 0 0 10px; min-height: 36px; }
+  .phone { background: #fff; border-radius: 28px; box-shadow: 0 6px 24px rgba(11,27,51,.10); padding: 14px 16px 16px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; background: var(--tile); color: var(--dim); margin-bottom: 8px; }
+  .tag.cur { background: #fff1d6; color: #8a5a00; }
+  .chart { background: linear-gradient(180deg, #f3f6fa, var(--gum)); border-radius: 24px; padding: 6px 0; }
+  svg { display: block; width: 100%; user-select: none; }
+  .tb { fill: #fff; stroke: #b9c4d4; stroke-width: 1.5; }
+  .sel .tb { fill: var(--navy); stroke: var(--navy); }
+  .num { font-size: 10.5px; font-weight: 600; fill: #8a93a3; text-anchor: middle; }
+  .sel .num { fill: var(--navy); font-weight: 800; }
+  .cap { font-size: 11px; font-weight: 600; fill: #8a93a3; text-anchor: middle; }
+  .side { font-size: 11px; fill: #a3acbb; }
+  g.t { cursor: pointer; }
+  .controls { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+  .chip { border: 0; font: inherit; font-size: 13px; font-weight: 600; min-height: 36px; padding: 0 10px; border-radius: 999px; background: var(--tile); color: var(--ink); cursor: pointer; white-space: nowrap; }
+  .spacer { flex: 1; }
+  .seg { display: inline-flex; background: var(--tile); border-radius: 999px; padding: 3px; }
+  .seg button { border: 0; font: inherit; font-size: 12.5px; font-weight: 600; min-height: 30px; padding: 0 9px; border-radius: 999px; background: transparent; color: var(--dim); cursor: pointer; }
+  .seg button.on { background: var(--navy); color: #fff; }
+  .hint { text-align: center; font-size: 12.5px; color: var(--dim); margin: 8px 0 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--dim); margin-top: 10px; justify-content: center; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  footer { max-width: 1640px; margin: 0 auto; padding: 0 20px 40px; color: var(--dim); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Схема зубов во вкладке «Планы»: варианты</h1>
+  <p>Нажимайте на зубы и на кнопки: всё работает. Для примера отмечены пломба на 16, каналы на 11, коронка на 36, удаление 47; зуб 26 выбран. Внизу у всех вариантов одинаковые кнопки: слева «весь рот / верх / низ», справа переключатель «Постоянные / Молочные». Под схемой «Выбрано: … → Услуга» — как сейчас.</p>
+</header>
+<div class="grid" id="grid"></div>
+<footer>Вымышленные данные. Макет — образец вида, не готовый экран.</footer>
+<script>
+const MARK = { fill: '#20a35a', canal: '#8b3fd9', crown: '#e0a100', out: '#e0262b' };
+const marks = { 16: ['fill'], 11: ['canal'], 36: ['crown'], 47: ['out'], 55: ['fill'], 74: ['out'] };
+
+// Ширина (вдоль дуги) и глубина зуба по его месту в половине челюсти: 1 — центральный резец … 8 — зуб мудрости.
+const UW = [0, 21, 18, 21, 19, 19, 27, 25, 23], UD = [0, 17, 16, 20, 20, 20, 26, 25, 23];
+const LW = [0, 15, 16, 19, 19, 20, 27, 26, 24], LD = [0, 16, 16, 19, 19, 20, 26, 25, 23];
+const MW = [0, 20, 17, 20, 25, 26], MD = [0, 17, 16, 19, 23, 24];
+
+function jaw(upper, milk) {
+  // Номера слева направо, как врач видит пациента: правая сторона пациента слева.
+  const q = milk ? (upper ? [5, 6] : [8, 7]) : (upper ? [1, 2] : [4, 3]);
+  const k = milk ? 5 : 8;
+  const left = []; for (let i = k; i >= 1; i--) left.push(q[0] * 10 + i);
+  const right = []; for (let i = 1; i <= k; i++) right.push(q[1] * 10 + i);
+  return [...left, ...right].map((n) => {
+    const p = n % 10;
+    const W = milk ? MW : upper ? UW : LW, D = milk ? MD : upper ? UD : LD;
+    return { n, w: W[p], d: D[p] };
+  });
+}
+
+// Расставить зубы вдоль ломаной: пропорционально ширине, с равными промежутками.
+function along(points, teeth, flip) {
+  const segs = [];
+  let L = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [x1, y1] = points[i - 1], [x2, y2] = points[i];
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    segs.push({ x1, y1, x2, y2, len, from: L }); L += len;
+  }
+  const sum = teeth.reduce((s, t) => s + t.w, 0);
+  const gap = (L - sum) / (teeth.length + 1);
+  let pos = gap;
+  return teeth.map((t) => {
+    const c = pos + t.w / 2; pos += t.w + gap;
+    const s = segs.find((g) => c <= g.from + g.len) || segs[segs.length - 1];
+    const f = (c - s.from) / s.len;
+    const x = s.x1 + (s.x2 - s.x1) * f, y = s.y1 + (s.y2 - s.y1) * f;
+    const ang = Math.atan2(s.y2 - s.y1, s.x2 - s.x1) * 180 / Math.PI;
+    // Номер — снаружи дуги.
+    const nx = -Math.sin(ang * Math.PI / 180), ny = Math.cos(ang * Math.PI / 180);
+    const off = (t.d / 2 + 10) * (flip ? 1 : -1);
+    return { ...t, x, y, ang, lx: x + nx * off, ly: y + ny * off };
+  });
+}
+
+function mirror(points, H) { return points.map(([x, y]) => [x, H - y]); }
+
+function ellipse(cx, cy, a, b, from, to, n) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = (from + (to - from) * i / n) * Math.PI / 180;
+    pts.push([cx + a * Math.cos(t), cy - b * Math.sin(t)]);
+  }
+  return pts;
+}
+
+const W = 343, H = 400;
+const LAYOUTS = {
+  arc: { // как сейчас
+    upper: (m) => ellipse(W / 2, 196, m ? 118 : 142, m ? 128 : 166, 188, -8, 40),
+    lower: (m) => mirror(ellipse(W / 2, 196, m ? 112 : 136, m ? 122 : 158, 188, -8, 40), 404),
+  },
+  trap: { // трапеция: передние прямо, боковые прямыми скатами
+    upper: (m) => m ? [[62, 182], [110, 62], [233, 62], [281, 182]] : [[30, 186], [96, 44], [247, 44], [313, 186]],
+    lower: (m) => mirror(m ? [[66, 182], [112, 66], [231, 66], [277, 182]] : [[36, 186], [100, 50], [243, 50], [307, 186]], 400),
+  },
+  box: { // прямоугольник со срезанными углами: боковые вертикально
+    upper: (m) => m ? [[86, 186], [86, 98], [126, 58], [217, 58], [257, 98], [257, 186]] : [[62, 190], [62, 84], [110, 40], [233, 40], [281, 84], [281, 190]],
+    lower: (m) => mirror(m ? [[90, 186], [90, 100], [128, 62], [215, 62], [253, 100], [253, 186]] : [[66, 190], [66, 88], [112, 46], [231, 46], [277, 88], [277, 190]], 400),
+  },
+};
+
+function toothSvg(t, sel) {
+  const m = marks[t.n] || [];
+  const dots = m.filter((k) => k === 'fill' || k === 'canal');
+  let inner = `<rect x="${-t.w / 2 - 2}" y="${-t.d / 2 - 6}" width="${t.w + 4}" height="${t.d + 12}" fill="transparent"/>`;
+  inner += `<rect class="tb" x="${-t.w / 2}" y="${-t.d / 2}" width="${t.w}" height="${t.d}" rx="${Math.min(6, t.w / 3.5)}"/>`;
+  if (m.includes('crown')) inner += `<rect x="${-t.w / 2 + 1.5}" y="${-t.d / 2 + 1.5}" width="${t.w - 3}" height="${t.d - 3}" rx="5" fill="none" stroke="${MARK.crown}" stroke-width="3"/>`;
+  dots.forEach((k) => { inner += k === 'fill' ? `<rect x="-4.5" y="-4.5" width="9" height="9" rx="2" fill="${MARK.fill}"/>` : `<circle r="4.5" fill="${MARK.canal}"/>`; });
+  if (m.includes('out')) inner += `<path d="M-7,-7 L7,7 M7,-7 L-7,7" stroke="${MARK.out}" stroke-width="3" stroke-linecap="round"/>`;
+  return `<g class="t${sel ? ' sel' : ''}" data-n="${t.n}"><g transform="translate(${t.x.toFixed(1)},${t.y.toFixed(1)}) rotate(${t.ang.toFixed(1)})">${inner}</g><text class="num" x="${t.lx.toFixed(1)}" y="${(t.ly + 3.5).toFixed(1)}">${t.n}</text></g>`;
+}
+
+function chartArch(kind, milk, selected) {
+  const L = LAYOUTS[kind];
+  const up = along(L.upper(milk), jaw(true, milk), false);
+  const lo = along(L.lower(milk), jaw(false, milk), true);
+  return `<svg viewBox="0 0 ${W} ${H}">
+    <text x="${W / 2}" y="180" class="cap">верхняя</text>
+    <path d="M${W / 2 - 60},198 H${W / 2 + 60}" stroke="#c9d3e3" stroke-dasharray="3 4"/>
+    <text x="${W / 2}" y="228" class="cap">нижняя</text>
+    <text x="10" y="202" class="side">П</text><text x="${W - 18}" y="202" class="side">Л</text>
+    ${[...up, ...lo].map((t) => toothSvg(t, selected.has(t.n))).join('')}
+  </svg>`;
+}
+
+// Зубная формула: две прямые строки, как в медкарте.
+function chartGrid(milk, selected) {
+  const k = milk ? 5 : 8;
+  const cols = 2 * k, gapMid = 10, pad = 12;
+  const cw = (W - pad * 2 - gapMid) / cols, ch = milk ? 44 : 38;
+  const rowY = [64, 140];
+  let s = `<svg viewBox="0 0 ${W} 222">
+    <text x="${W / 2}" y="20" class="cap">верхняя</text>
+    <text x="${W / 2}" y="214" class="cap">нижняя</text>
+    <path d="M${W / 2},34 V188" stroke="#c9d3e3" stroke-dasharray="3 4"/>
+    <path d="M${pad},${(rowY[0] + rowY[1]) / 2} H${W - pad}" stroke="#c9d3e3" stroke-dasharray="3 4"/>
+    <text x="4" y="${(rowY[0] + rowY[1]) / 2 + 4}" class="side">П</text><text x="${W - 11}" y="${(rowY[0] + rowY[1]) / 2 + 4}" class="side">Л</text>`;
+  [true, false].forEach((upper, r) => {
+    jaw(upper, milk).forEach((t, i) => {
+      const x = pad + i * cw + (i >= k ? gapMid : 0) + cw / 2;
+      const y = rowY[r];
+      const tt = { ...t, w: cw - 3, d: ch, x, y, ang: 0, lx: x, ly: upper ? y - ch / 2 - 8 : y + ch / 2 + 12 };
+      s += toothSvg(tt, selected.has(t.n));
+    });
+  });
+  return s + '</svg>';
+}
+
+const VARIANTS = [
+  { id: 'arc', tag: 'Сейчас', cur: true, title: 'Как сейчас: дуги', what: 'Для сравнения. Две округлые дуги, как врач видит пациента.' },
+  { id: 'trap', tag: 'Вариант 1', title: 'Трапеция', what: 'Передние зубы в прямую линию, боковые — прямыми скатами. Похоже на рот, но строже.' },
+  { id: 'box', tag: 'Вариант 2', title: 'Прямоугольник со срезанными углами', what: 'Боковые зубы стоят вертикальными столбиками, клыки на углах. Самый «прямоугольный», но ещё похож на рот.' },
+  { id: 'grid', tag: 'Вариант 3', title: 'Зубная формула', what: 'Две прямые строки по 16 зубов, как в медкарте. Компактно, но зубы мельче.' },
+];
+
+const state = VARIANTS.map(() => ({ milk: false, selected: new Set([26]) }));
+
+function render(i) {
+  const v = VARIANTS[i], st = state[i];
+  const el = document.getElementById('v-' + v.id);
+  el.querySelector('.chart').innerHTML = v.id === 'grid' ? chartGrid(st.milk, st.selected) : chartArch(v.id, st.milk, st.selected);
+  el.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('on', (b.dataset.milk === '1') === st.milk));
+  const n = st.selected.size;
+  el.querySelector('.hint').textContent = n ? 'Выбрано: ' + [...st.selected].join(', ') + ' → «Услуга →»' : 'Нажмите на зубы, потом выберите услугу.';
+  el.querySelectorAll('g.t').forEach((g) => g.addEventListener('click', () => {
+    const n = Number(g.dataset.n);
+    st.selected.has(n) ? st.selected.delete(n) : st.selected.add(n);
+    render(i);
+  }));
+}
+
+const grid = document.getElementById('grid');
+VARIANTS.forEach((v, i) => {
+  const d = document.createElement('section');
+  d.className = 'variant'; d.id = 'v-' + v.id;
+  d.innerHTML = `<span class="tag${v.cur ? ' cur' : ''}">${v.tag}</span><h2>${v.title}</h2><p class="what">${v.what}</p>
+    <div class="phone">
+      <div class="chart"></div>
+      <div class="controls">
+        <button class="chip">весь рот</button><button class="chip">верх</button><button class="chip">низ</button>
+        <span class="spacer"></span>
+        <span class="seg"><button data-milk="0">Постоянные</button><button data-milk="1">Молочные</button></span>
+      </div>
+      <p class="hint"></p>
+      <div class="legend"><span><i style="background:${MARK.fill}"></i>пломба</span><span><i style="background:${MARK.canal};border-radius:50%"></i>каналы</span><span><i style="border:2px solid ${MARK.crown}"></i>коронка</span><span><i style="background:${MARK.out}"></i>удаление</span></div>
+    </div>`;
+  grid.appendChild(d);
+  d.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { state[i].milk = b.dataset.milk === '1'; state[i].selected.clear(); render(i); }));
+  render(i);
+});
+</script>
+</body>
+</html>
