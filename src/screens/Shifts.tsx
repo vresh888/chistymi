@@ -62,8 +62,8 @@ export function ShiftsScreen() {
               shortDate(date) + (on ? ', смена' : '') + (withVisits.has(date) ? ', есть записи' : '') + (date === today ? ', сегодня' : '');
             return (
               <button type="button" class={cls} aria-pressed={on} aria-label={label} onClick={() => setAsk(date)}>
-                {Number(date.slice(8))}
-                {withVisits.has(date) && <i class="cal-dot" aria-hidden="true" />}
+                {/* Дни с записями — число в кружке (решил владелец 17.12.2026), раньше была точка. */}
+                <span class={withVisits.has(date) ? 'cal-num ring' : 'cal-num'}>{Number(date.slice(8))}</span>
               </button>
             );
           })}
@@ -72,7 +72,7 @@ export function ShiftsScreen() {
           <span><i style={{ background: 'var(--good)' }} />смена</span>
           <span><i style={{ background: '#cfe6d9' }} />прошла</span>
           <span><i class="ring" />сегодня</span>
-          <span><i class="dot" />записи</span>
+          <span><i class="num-ring" />записи</span>
         </div>
       </section>
 

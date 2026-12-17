@@ -504,3 +504,11 @@ dialog.xr-viewer .xr-actions .xr-del { color: #ffb3b3; }
 .btn-gold { background: linear-gradient(135deg, #d4b26a, #b08f45); color: #0b1b33; }
 .btn-green { background: var(--good); color: #fff; }
 .day-acts + .section-head { margin-top: 20px; }
+
+/* «Смены»: календарь на светло-сером фоне, дни с записями — число в кружке */
+.cal { background: var(--tile); }
+.cal .cal-day:not(.on):not(.on-past) { background: #fff; }
+.cal .cal-day.today { box-shadow: 0 0 0 2px var(--tile), 0 0 0 4px var(--ink); }
+.cal .cal-num { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; }
+.cal .cal-num.ring { box-shadow: inset 0 0 0 2px currentColor; }
+.cal-legend i.num-ring { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink); }
