@@ -433,7 +433,7 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
           danger
           onClose={close}
           onConfirm={() => {
-            commit(cancelVisit(d, sheet.a.id), 'Запись этапа ' + (sheet.index + 1) + ' отменена');
+            commit(cancelVisit(d, sheet.a.id), 'Запись этапа ' + (sheet.index + 1) + ' отменена', false);
             close();
           }}
         >
@@ -447,7 +447,7 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
           step={sheet.step}
           onClose={close}
           onBook={(date, time) => {
-            commit(bookStep(d, plan.id, sheet.step.id, date, time).data, plan.patient + ': записан(а) на ' + when(date, time));
+            commit(bookStep(d, plan.id, sheet.step.id, date, time).data, plan.patient + ': записан(а) на ' + when(date, time), false);
             close();
           }}
         />

@@ -220,7 +220,7 @@ export function SummaryScreen() {
           service={serviceName(paying.serviceId)}
           onClose={() => setPaying(null)}
           onPay={(amount) => {
-            commit(payDebt(d, paying.id, today, amount), paying.patient + ': +' + rub(amount) + ' в доход сегодня');
+            commit(payDebt(d, paying.id, today, amount), paying.patient + ': +' + rub(amount) + ' в доход сегодня', false);
             setPaying(null);
           }}
         />

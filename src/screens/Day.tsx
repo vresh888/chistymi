@@ -238,7 +238,7 @@ export function DayScreen() {
           today={today}
           onClose={close}
           onDone={(input) => {
-            commit(acceptVisit(d, sel.id, input).data, sel.patient + ': приём посчитан');
+            commit(acceptVisit(d, sel.id, input).data, sel.patient + ': приём посчитан', false);
             close();
           }}
         />
@@ -250,7 +250,7 @@ export function DayScreen() {
           confirmLabel="Да, подтверждён"
           onClose={close}
           onConfirm={() => {
-            commit(confirmVisit(d, sel.id), sel.patient + ': визит подтверждён');
+            commit(confirmVisit(d, sel.id), sel.patient + ': визит подтверждён', false);
             close();
           }}
         />
@@ -263,7 +263,7 @@ export function DayScreen() {
           danger
           onClose={close}
           onConfirm={() => {
-            commit(deleteAppointment(d, sel.id), sel.patient + ': запись удалена');
+            commit(deleteAppointment(d, sel.id), sel.patient + ': запись удалена', false);
             close();
           }}
         >
@@ -281,7 +281,7 @@ export function DayScreen() {
           today={today}
           onClose={close}
           onDone={(nd, nt) => {
-            commit(moveVisit(d, sel.id, nd, nt), sel.patient + ': перенесён на ' + shortDate(nd) + ', ' + nt);
+            commit(moveVisit(d, sel.id, nd, nt), sel.patient + ': перенесён на ' + shortDate(nd) + ', ' + nt, false);
             currentDate.value = nd;
             close();
           }}
@@ -297,7 +297,7 @@ export function DayScreen() {
           onClose={close}
           onDelete={sel ? () => setSheet({ kind: 'delete', id: sel.id }) : undefined}
           onSave={(next, message, goTo) => {
-            commit(next, message);
+            commit(next, message, false);
             if (goTo) currentDate.value = goTo;
             close();
           }}
@@ -530,6 +530,8 @@ function AppointmentForm({
     return p && p.visits.length + p.plans.length > 1 ? p : undefined;
   }, [isNew, patient, phone]);
   const [allergyTouched, setAllergyTouched] = useState<AllergyValue | null>(null);
+  // «Пациент отменил визит» и «Вернуть в запланированные» — через «Да, …» (решил владелец 17.12.2026).
+  const [ask, setAsk] = useState<'cancel' | 'reopen' | null>(null);
   const allergy: AllergyValue = allergyTouched ?? { allergy: known?.info.allergy, allergyNote: known?.info.allergyNote };
 
   function save() {
@@ -558,6 +560,7 @@ function AppointmentForm({
   }
 
   return (
+    <>
     <Sheet
       title={isNew ? 'Новая запись' : a.patient}
       {...(a ? { subtitle: dayTitle(a.date, today) + ', ' + a.time + ' · ' + STATUS[a.status].toLowerCase() } : {})}
@@ -618,13 +621,13 @@ function AppointmentForm({
       {a && (a.status === 'wait' || a.status === 'ok') && (
         <>
           <button type="button" class="btn btn-ghost" onClick={copyReminder}>Скопировать текст напоминания</button>
-          <button type="button" class="link-danger" onClick={() => onSave(cancelVisit(d, a.id), a.patient + ': визит отменён')}>
+          <button type="button" class="link-danger" onClick={() => setAsk('cancel')}>
             Пациент отменил визит
           </button>
         </>
       )}
       {a && (a.status === 'done' || a.status === 'no') && (
-        <button type="button" class="btn btn-ghost" onClick={() => onSave(reopenVisit(d, a.id), a.patient + ': снова в планах')}>
+        <button type="button" class="btn btn-ghost" onClick={() => setAsk('reopen')}>
           Вернуть в запланированные
         </button>
       )}
@@ -634,5 +637,21 @@ function AppointmentForm({
         </button>
       )}
     </Sheet>
+    {a && ask && (
+      <Sheet
+        title={ask === 'cancel' ? a.patient + ': отменил визит?' : a.patient + ': вернуть в запланированные?'}
+        subtitle={dayTitle(a.date, today) + ', ' + a.time + ' · ' + serviceName(d, a.serviceId)}
+        confirmLabel={ask === 'cancel' ? 'Да, отменил' : 'Да, вернуть'}
+        danger={ask === 'cancel'}
+        onClose={() => setAsk(null)}
+        onConfirm={() => {
+          if (ask === 'cancel') onSave(cancelVisit(d, a.id), a.patient + ': визит отменён');
+          else onSave(reopenVisit(d, a.id), a.patient + ': снова в планах');
+        }}
+      >
+        {ask === 'reopen' && a.status === 'done' && <p class="hint">Приём снова станет «ждёт»; полученная оплата останется в доходе того дня.</p>}
+      </Sheet>
+    )}
+    </>
   );
 }
