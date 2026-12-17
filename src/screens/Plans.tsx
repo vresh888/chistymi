@@ -112,8 +112,8 @@ function PlanList({ d }: { d: AppData }) {
         <PatientSheet
           {...(draft ? { initial: draft } : {})}
           onClose={() => setCreating(false)}
-          onSave={(input, allergy) => {
-            const r = addPlan(d, input, todayIso());
+          onSave={(input, allergy, section) => {
+            const r = addPlan(d, input, todayIso(), section);
             let next = r.data;
             const pt = patientOfPlan(next, next.plans.find((x) => x.id === r.id)!, todayIso());
             if (allergy && pt) next = setPatientInfo(next, pt.key, { ...pt.info, allergy: allergy.allergy, allergyNote: allergy.allergyNote });
@@ -284,6 +284,11 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
                     onMenu={() => setSheet({ kind: 'step', step: s })}
                     onBook={() => setSheet({ kind: 'book', step: s })}
                     onCancel={(a) => setSheet({ kind: 'cancel', index: i, a })}
+                    onSection={(x) => {
+                      if (x === sectionOf(s)) return;
+                      commit(setStepSection(d, plan.id, s.id, x), 'Этап перенесён ' + SECTIONS.find((y) => y.id === x)!.to);
+                      setActiveId(s.id);
+                    }}
                   />
                 ),
               )}
@@ -481,9 +486,11 @@ function StepCard({
   onMenu,
   onBook,
   onCancel,
+  onSection,
 }: {
   d: AppData;
   step: PlanStep;
+  onSection: (s: PlanSection) => void;
   index: number;
   active: boolean;
   onActivate: () => void;
@@ -514,7 +521,15 @@ function StepCard({
         </button>
       </div>
 
-      {step.items.length === 0 && <p class="hint" style={{ margin: '8px 0 0' }}>Пусто. {active ? 'Отметьте зубы на схеме и выберите услугу.' : 'Нажмите, чтобы добавлять услуги сюда.'}</p>}
+      {step.items.length === 0 && (
+        <>
+          <p class="hint" style={{ margin: '8px 0 0' }}>Пусто. {active ? 'Отметьте зубы на схеме и выберите услугу.' : 'Нажмите, чтобы добавлять услуги сюда.'}</p>
+          <div class="field" style={{ marginTop: 10, fontSize: 13 }}>
+            Раздел этапа
+            <SectionSwitch value={sectionOf(step)} onPick={onSection} />
+          </div>
+        </>
+      )}
 
       {step.items.map((it) => {
         const mark = markOf(serviceName(d, it.serviceId));
@@ -591,6 +606,30 @@ function StepCard({
   );
 }
 
+// ---------- Выбор раздела ----------
+
+function SectionSwitch({ value, onPick }: { value: PlanSection; onPick: (s: PlanSection) => void }) {
+  return (
+    <div class="sec-switch" role="radiogroup" aria-label="Раздел этапа">
+      {SECTIONS.map((x) => (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={value === x.id}
+          class={'pchip' + (value === x.id ? ' on' : '')}
+          onClick={(e) => {
+            e.stopPropagation();
+            onPick(x.id);
+          }}
+        >
+          <i style={{ background: x.color }} aria-hidden="true" />
+          {x.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ---------- Пациент ----------
 
 function PatientSheet({
@@ -602,9 +641,10 @@ function PatientSheet({
   plan?: Plan;
   initial?: { lastName: string; firstName: string; middleName: string; phone: string };
   onClose: () => void;
-  onSave: (input: PatientInput, allergy?: AllergyValue) => void;
+  onSave: (input: PatientInput, allergy?: AllergyValue, section?: PlanSection) => void;
 }) {
   const [allergy, setAllergy] = useState<AllergyValue | null>(null);
+  const [section, setSection] = useState<PlanSection>('ther');
   const [lastName, setLast] = useState(plan?.lastName ?? initial?.lastName ?? '');
   const [firstName, setFirst] = useState(plan?.firstName ?? initial?.firstName ?? '');
   const [middleName, setMiddle] = useState(plan?.middleName ?? initial?.middleName ?? '');
@@ -618,7 +658,7 @@ function PatientSheet({
       confirmDisabled={!lastName.trim() && !firstName.trim()}
       focusFirstField={!plan}
       onClose={onClose}
-      onConfirm={() => onSave({ lastName, firstName, middleName, phone }, allergy ?? undefined)}
+      onConfirm={() => onSave({ lastName, firstName, middleName, phone }, allergy ?? undefined, section)}
     >
       <label class="field" for="pl-last">
         Фамилия
@@ -639,6 +679,12 @@ function PatientSheet({
         <input id="pl-phone" type="tel" autoComplete="off" value={phone} placeholder="+7" onInput={val(setPhone)} />
       </label>
       {!plan && <AllergyField id="pl-allergy" value={allergy ?? {}} onChange={setAllergy} />}
+      {!plan && (
+        <div class="field">
+          Первый этап — раздел
+          <SectionSwitch value={section} onPick={setSection} />
+        </div>
+      )}
       <p class="hint">{plan ? 'Имя и телефон поменяются и в будущих записях по этому плану.' : 'Имя нужно для обращения в PDF: «Уважаемый(ая) Марина».'}</p>
     </Sheet>
   );
@@ -812,20 +858,7 @@ function StepMenu({ d, plan, step, onClose, onSave }: { d: AppData; plan: Plan; 
       </div>
       <div class="field" style={{ marginTop: 14 }}>
         Раздел
-        <div class="sec-switch" role="radiogroup" aria-label="Раздел этапа">
-          {SECTIONS.map((x) => (
-            <button
-              type="button"
-              role="radio"
-              aria-checked={sectionOf(step) === x.id}
-              class={'pchip' + (sectionOf(step) === x.id ? ' on' : '')}
-              onClick={() => (sectionOf(step) === x.id ? onClose() : onSave(setStepSection(d, plan.id, step.id, x.id), 'Этап перенесён ' + x.to))}
-            >
-              <i style={{ background: x.color }} aria-hidden="true" />
-              {x.label}
-            </button>
-          ))}
-        </div>
+        <SectionSwitch value={sectionOf(step)} onPick={(x) => (x === sectionOf(step) ? onClose() : onSave(setStepSection(d, plan.id, step.id, x), 'Этап перенесён ' + SECTIONS.find((s) => s.id === x)!.to))} />
       </div>
       {booked && <p class="hint">Цена в уже созданной записи не меняется при правке этапа — её можно поправить в самой записи на экране «День».</p>}
       <button type="button" class="link-danger" onClick={() => setAskDelete(true)}>

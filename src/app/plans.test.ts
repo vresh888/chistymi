@@ -285,6 +285,12 @@ describe('прогноз, список, хранение', () => {
 });
 
 describe('разделы плана', () => {
+  it('новый план: первый этап в выбранном разделе', () => {
+    const r = addPlan(base(), PATIENT, '2026-12-01', 'orth');
+    expect(r.data.plans[0]!.steps[0]).toMatchObject({ id: r.stepId, section: 'orth' });
+    expect(addPlan(base(), PATIENT, '2026-12-01').data.plans[0]!.steps[0]!.section).toBeUndefined();
+  });
+
   it('новый этап встаёт в свой раздел, номера сквозные, суммы по разделам', () => {
     const { data, planId, steps } = withPlan();
     const o = addStep(data, planId, 'orth');

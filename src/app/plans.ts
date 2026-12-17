@@ -202,11 +202,12 @@ function applyPatient(p: Plan, input: PatientInput) {
   p.patient = shortName(p.lastName, p.firstName);
 }
 
-/** Новый план сразу с пустым первым этапом. */
-export function addPlan(data: AppData, input: PatientInput, today: IsoDate): { data: AppData; id: string; stepId: string } {
+/** Новый план сразу с пустым первым этапом в выбранном разделе. */
+export function addPlan(data: AppData, input: PatientInput, today: IsoDate, section: PlanSection = 'ther'): { data: AppData; id: string; stepId: string } {
   const d = clone(data);
   const stepId = newId();
-  const p: Plan = { id: newId(), patient: '', lastName: '', firstName: '', created: today, steps: [{ id: stepId, items: [] }] };
+  const first: PlanStep = section === 'ther' ? { id: stepId, items: [] } : { id: stepId, items: [], section };
+  const p: Plan = { id: newId(), patient: '', lastName: '', firstName: '', created: today, steps: [first] };
   applyPatient(p, input);
   d.plans.push(p);
   return { data: d, id: p.id, stepId };
