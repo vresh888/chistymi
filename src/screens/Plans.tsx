@@ -655,7 +655,7 @@ function PatientSheet({
     <Sheet
       title={plan ? 'Пациент' : 'Новый план лечения'}
       {...(plan ? {} : { subtitle: 'Шаг 1 из 2: пациент. Дальше — зубы.' })}
-      confirmLabel={plan ? 'Сохранить' : 'Дальше: зубы →'}
+      confirmLabel={plan ? 'Сохранить' : 'Создать план'}
       confirmDisabled={!lastName.trim() && !firstName.trim()}
       focusFirstField={!plan}
       onClose={onClose}
