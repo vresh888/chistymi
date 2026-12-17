@@ -64,7 +64,8 @@ export function planDocument(data: AppData, plan: Plan, today: string): TDocumen
   const greetName = [plan.firstName, plan.middleName].filter((x) => x && x.trim()).join(' ');
 
   const content: Content[] = [
-    { text: 'План лечения', fontSize: 21, bold: true, alignment: 'center', margin: [0, 0, 0, 22] },
+    // Размеры поменьше и жирного меньше (решил владелец 17.12.2026): жирные только заголовок, «N Этап» и итог.
+    { text: 'План лечения', fontSize: 17, bold: true, alignment: 'center', margin: [0, 0, 0, 18] },
     {
       columns: [
         { text: 'Пациент:   ' + (fullName(plan) || plan.patient) },
@@ -73,21 +74,20 @@ export function planDocument(data: AppData, plan: Plan, today: string): TDocumen
     },
     {
       text: 'Уважаемый(ая) ' + (greetName || 'пациент') + ',\nПредставляем Вашему вниманию план лечения ваших зубов:',
-      bold: true,
-      fontSize: 13,
-      margin: [0, 26, 0, 8],
+      fontSize: 11,
+      margin: [0, 20, 0, 8],
     },
   ];
   if (hasPermanent || !hasMilk) content.push(chart(false));
   if (hasMilk) content.push(chart(true));
   content.push(legend);
 
-  const head = (text: string, alignment: 'left' | 'center' = 'center'): TableCell => ({ text, bold: true, alignment });
+  const head = (text: string, alignment: 'left' | 'center' = 'center'): TableCell => ({ text, alignment, fontSize: 9, color: '#555555' });
   steps.forEach((s, i) => {
     content.push({
       columns: [
-        { text: i + 1 + ' Этап', bold: true, fontSize: 14 },
-        { text: money(stepTotal(s)), bold: true, fontSize: 14, alignment: 'right', width: 'auto', margin: [0, 0, 6, 0] },
+        { text: i + 1 + ' Этап', bold: true, fontSize: 11.5 },
+        { text: money(stepTotal(s)), bold: true, fontSize: 11.5, alignment: 'right', width: 'auto', margin: [0, 0, 6, 0] },
       ],
       margin: [0, i === 0 ? 30 : 18, 0, 6],
       unbreakable: true,
@@ -118,11 +118,11 @@ export function planDocument(data: AppData, plan: Plan, today: string): TDocumen
     });
   });
 
-  content.push({ text: 'ИТОГО ПО ПРАЙСУ: ' + money(total) + ' ₽', bold: true, fontSize: 15, margin: [0, 24, 0, 22] });
+  content.push({ text: 'ИТОГО ПО ПРАЙСУ: ' + money(total) + ' ₽', bold: true, fontSize: 12.5, margin: [0, 22, 0, 18] });
 
   const consent = (data.settings.planConsent?.trim() || DEFAULT_CONSENT).split(/\n\s*\n/);
   content.push({
-    stack: consent.map((p): Content => ({ text: p.trim(), bold: true, fontSize: 12, margin: [0, 0, 0, 14], lineHeight: 1.1 })),
+    stack: consent.map((p): Content => ({ text: p.trim(), fontSize: 10, margin: [0, 0, 0, 10], lineHeight: 1.15 })),
   });
 
   // Отдельный объект на каждую линию: pdfmake меняет описание при сборке.
@@ -141,7 +141,7 @@ export function planDocument(data: AppData, plan: Plan, today: string): TDocumen
     pageSize: 'A4',
     pageMargins: [56, 40, 56, 40],
     info: { title: 'План лечения — ' + plan.patient },
-    defaultStyle: { font: FONT, fontSize: 11, color: '#000000' },
+    defaultStyle: { font: FONT, fontSize: 10, color: '#000000' },
     content,
     footer: (page, pages) => (pages > 1 ? { text: page + ' / ' + pages, alignment: 'center', fontSize: 8, color: '#888888' } : ''),
   };
