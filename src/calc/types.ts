@@ -121,6 +121,25 @@ export interface PatientInfo {
   note?: string;
   /** Снимки: здесь только дата и подпись, сама картинка лежит отдельно (src/storage/images.ts). */
   xrays?: Xray[];
+  /** Карточка заведена вручную (у пациента ещё нет записей): имя и телефон. */
+  name?: string;
+  phone?: string;
+  /** Лечение, сделанное до приложения. В доход и «Итоги» не входит — только история. */
+  past?: PastTreatment[];
+}
+
+export interface PastTreatment {
+  id: string;
+  date: IsoDate;
+  /** Что сделано: название услуги или свой текст. */
+  name: string;
+  /** Услуга из «Услуг», если выбрали из списка. */
+  serviceId?: string;
+  /** Зубы: «36», «11, 21». */
+  teeth?: string;
+  /** Сколько стоило — для справки. */
+  price?: number;
+  comment?: string;
 }
 
 export interface Xray {

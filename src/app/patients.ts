@@ -5,7 +5,7 @@
 // присоединяются по имени: «Орлова М.» = «Орлова Марина» = план «Орлова Марина Ивановна».
 
 import { debt, paid } from '../calc/calc';
-import type { AppData, Appointment, IsoDate, PatientInfo, Plan, Xray } from '../calc/types';
+import type { AppData, Appointment, IsoDate, PastTreatment, PatientInfo, Plan, Xray } from '../calc/types';
 import { fullName } from './plans';
 
 export interface Patient {
@@ -25,6 +25,8 @@ export interface Patient {
   last?: Appointment;
   next?: Appointment;
   since?: IsoDate;
+  /** Лечение до приложения, новые сверху. */
+  past: PastTreatment[];
 }
 
 /** Только цифры, российский номер без 8/7 в начале. Слишком короткий — нет телефона. */
@@ -67,6 +69,8 @@ interface Group {
   phone: string;
   visits: Appointment[];
   plans: Plan[];
+  /** Адреса карточек, заведённых вручную и присоединённых к этому человеку. */
+  manual?: string[];
 }
 
 const planName = (p: Plan) => fullName(p) || p.patient;
@@ -114,8 +118,23 @@ function groups(data: AppData): Group[] {
       list.push(ng);
     }
   }
+  // 4. Карточки, заведённые вручную: к человеку с тем же телефоном или адресом, иначе своя карточка.
+  for (const [k, info] of Object.entries(data.patientInfo ?? {})) {
+    if (!info.name) continue;
+    const ph = normPhone(info.phone);
+    const g = (ph ? byPhone.get(ph) : undefined) ?? list.find((x) => aliases(x).includes(k));
+    if (g) (g.manual ??= []).push(k);
+    else {
+      const ng: Group = { key: k, phone: ph, visits: [], plans: [], manual: [k] };
+      if (ph) byPhone.set(ph, ng);
+      list.push(ng);
+    }
+  }
   return list;
 }
+
+/** Адрес новой карточки: по телефону, без телефона — по имени. */
+export const manualKey = (name: string, phone: string) => (normPhone(phone) ? 'p:' + normPhone(phone) : 'n:' + nameKey(name));
 
 /**
  * Все адреса, под которыми могли сохранить сведения этого человека: адрес карточки меняется,
@@ -133,13 +152,29 @@ function aliases(g: Group): string[] {
     const ph = normPhone(p.phone);
     keys.push(ph ? 'p:' + ph : 'n:' + nameKey(planName(p)));
   }
+  keys.push(...(g.manual ?? []));
   return [...new Set(keys)];
 }
 
 function infoOf(data: AppData, g: Group): PatientInfo {
   const all = data.patientInfo ?? {};
-  for (const k of aliases(g)) if (all[k]) return all[k]!;
-  return {};
+  const found = aliases(g).filter((k) => all[k]).map((k) => all[k]!);
+  if (found.length <= 1) return found[0] ?? {};
+  // Карточку завели вручную, а потом пациента записали под другим адресом: сведения соединяются.
+  const r: PatientInfo = { ...found[found.length - 1], ...found[0] };
+  const join = <T extends { id: string }>(f: (i: PatientInfo) => T[] | undefined) => {
+    const out: T[] = [];
+    for (const i of found) for (const x of f(i) ?? []) if (!out.some((y) => y.id === x.id)) out.push(x);
+    return out;
+  };
+  const xr = join((i) => i.xrays);
+  const past = join((i) => i.past);
+  if (xr.length) r.xrays = xr;
+  if (past.length) r.past = past;
+  if (found.some((i) => i.allergy === true)) r.allergy = true;
+  const notes = [...new Set(found.map((i) => i.note).filter(Boolean))];
+  if (notes.length) r.note = notes.join('\n');
+  return r;
 }
 
 function toPatient(g: Group, today: IsoDate, data: AppData): Patient {
@@ -150,22 +185,25 @@ function toPatient(g: Group, today: IsoDate, data: AppData): Patient {
     .sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time))[0];
   const plan = g.plans.find((p) => p.firstName.trim()) ?? g.plans[0];
   const latest = visits[0];
+  const info = infoOf(data, g);
+  const past = [...(info.past ?? [])].sort((x, y) => y.date.localeCompare(x.date));
   const p: Patient = {
     key: g.key,
-    info: infoOf(data, g),
+    info,
+    past,
     // Полное ФИО из плана, если есть; иначе имя из последней записи.
-    name: plan && plan.firstName.trim() ? fullName(plan) : latest?.patient ?? plan?.patient ?? 'Без имени',
+    name: plan && plan.firstName.trim() ? fullName(plan) : latest?.patient ?? plan?.patient ?? info.name ?? 'Без имени',
     visits,
     plans: g.plans,
     done: done.length,
     paid: visits.reduce((s, a) => s + paid(a), 0),
     debt: visits.reduce((s, a) => s + debt(a), 0),
   };
-  const phone = visits.find((a) => a.phone?.trim())?.phone ?? g.plans.find((x) => x.phone)?.phone;
+  const phone = visits.find((a) => a.phone?.trim())?.phone ?? g.plans.find((x) => x.phone)?.phone ?? (info.phone || undefined);
   if (phone) p.phone = phone;
   if (done[0]) p.last = done[0];
   if (next) p.next = next;
-  const firstDates = [...visits.map((a) => a.date), ...g.plans.map((x) => x.created)].sort();
+  const firstDates = [...visits.map((a) => a.date), ...g.plans.map((x) => x.created), ...past.map((x) => x.date)].sort();
   if (firstDates[0]) p.since = firstDates[0];
   return p;
 }
@@ -235,8 +273,9 @@ export function editPatient(data: AppData, key: string, input: { name: string; p
     else delete pl.phone;
   }
   const ph = normPhone(phone);
-  const newKey = ph ? 'p:' + ph : ids.size ? 'n:' + nameKey(name) : key;
-  const finalKey = findPatient(d, newKey, today) ? newKey : (findPatient(d, key, today)?.key ?? newKey);
+  const manualOnly = ids.size === 0 && planIds.size === 0;
+  const newKey = ph ? 'p:' + ph : ids.size || manualOnly ? 'n:' + nameKey(name) : key;
+  const finalKey = manualOnly || findPatient(d, newKey, today) ? newKey : (findPatient(d, key, today)?.key ?? newKey);
   // Аллергия и примечание переходят вместе с человеком (при соединении двух карточек — объединяются).
   const g = groups(data).find((x) => x.key === key);
   const cleaned = structuredClone(d);
@@ -247,12 +286,20 @@ export function editPatient(data: AppData, key: string, input: { name: string; p
   if (p.info.allergy === undefined && other.allergy !== undefined) merged.allergy = other.allergy;
   if (p.info.allergy !== true && other.allergy === true) Object.assign(merged, { allergy: true, ...(other.allergyNote ? { allergyNote: other.allergyNote } : {}) });
   if (other.note && p.info.note && other.note !== p.info.note) merged.note = p.info.note + '\n' + other.note;
+  const pastAll = [...(p.info.past ?? []), ...(other.past ?? []).filter((x) => !p.info.past?.some((y) => y.id === x.id))];
+  if (pastAll.length) merged.past = pastAll;
+  // Карточка без записей держит имя и телефон у себя.
+  if (p.info.name || other.name) {
+    merged.name = name;
+    if (phone) merged.phone = phone;
+    else delete merged.phone;
+  }
   const xr = [...(p.info.xrays ?? []), ...(other.xrays ?? []).filter((x) => !p.info.xrays?.some((y) => y.id === x.id))];
   if (xr.length) merged.xrays = xr;
   return { data: setPatientInfo(cleaned, finalKey, merged), key: finalKey };
 }
 
-const isEmptyInfo = (i: PatientInfo) => i.allergy === undefined && !i.note && !i.allergyNote && !i.xrays?.length;
+const isEmptyInfo = (i: PatientInfo) => i.allergy === undefined && !i.note && !i.allergyNote && !i.xrays?.length && !i.past?.length && !i.name;
 
 /** Записать аллергию и примечание в карточку. Старые копии под прежними адресами убираются. */
 export function setPatientInfo(data: AppData, key: string, info: PatientInfo): AppData {
@@ -265,6 +312,9 @@ export function setPatientInfo(data: AppData, key: string, info: PatientInfo): A
   if (info.allergy && info.allergyNote?.trim()) clean.allergyNote = info.allergyNote.trim();
   if (info.note?.trim()) clean.note = info.note.trim();
   if (info.xrays?.length) clean.xrays = [...info.xrays].sort((a, b) => b.date.localeCompare(a.date));
+  if (info.past?.length) clean.past = [...info.past].sort((a, b) => b.date.localeCompare(a.date));
+  if (info.name?.trim()) clean.name = info.name.trim();
+  if (info.name?.trim() && info.phone?.trim()) clean.phone = info.phone.trim();
   if (!isEmptyInfo(clean)) d.patientInfo[key] = clean;
   return d;
 }
@@ -285,6 +335,53 @@ export function deletePatient(data: AppData, key: string, today: IsoDate): AppDa
   d.patientInfo = { ...(d.patientInfo ?? {}) };
   for (const k of g ? aliases(g) : [key]) delete d.patientInfo[k];
   return d;
+}
+
+// ---------- Новая карточка и лечение до приложения ----------
+
+/**
+ * Завести карточку без записи (пациент лечился до приложения). Если человек с таким телефоном
+ * или именем уже есть — возвращает его карточку, ничего не меняя.
+ */
+export function addPatient(data: AppData, input: { name: string; phone: string; allergy?: boolean; allergyNote?: string }, today: IsoDate): { data: AppData; key: string; existed: boolean } {
+  const name = input.name.trim();
+  if (!name) throw new Error('Нужно имя');
+  const key = manualKey(name, input.phone);
+  const ph = normPhone(input.phone);
+  const same = patients(data, today).find((p) => (ph && normPhone(p.phone) === ph) || (!ph && !p.phone && nameKey(p.name) === nameKey(name)));
+  if (same) return { data, key: same.key, existed: true };
+  const info: PatientInfo = { name, ...(input.phone.trim() ? { phone: input.phone.trim() } : {}) };
+  if (input.allergy !== undefined) info.allergy = input.allergy;
+  if (input.allergyNote) info.allergyNote = input.allergyNote;
+  const d = setPatientInfo(data, key, info);
+  return { data: d, key: findPatient(d, key, today)?.key ?? key, existed: false };
+}
+
+export type PastInput = Omit<PastTreatment, 'id'>;
+
+function cleanPast(id: string, x: PastInput): PastTreatment {
+  const r: PastTreatment = { id, date: x.date, name: x.name.trim() || 'Лечение' };
+  if (x.serviceId) r.serviceId = x.serviceId;
+  if (x.teeth?.trim()) r.teeth = x.teeth.trim();
+  if (x.comment?.trim()) r.comment = x.comment.trim();
+  if (x.price && x.price > 0) r.price = Math.round(x.price);
+  return r;
+}
+
+/** Добавить лечение, сделанное до приложения. */
+export function addPast(data: AppData, key: string, x: PastInput, id: string, today: IsoDate): AppData {
+  const info = findPatient(data, key, today)?.info ?? {};
+  return setPatientInfo(data, key, { ...info, past: [...(info.past ?? []), cleanPast(id, x)] });
+}
+
+export function updatePast(data: AppData, key: string, id: string, x: PastInput, today: IsoDate): AppData {
+  const info = findPatient(data, key, today)?.info ?? {};
+  return setPatientInfo(data, key, { ...info, past: (info.past ?? []).map((y) => (y.id === id ? cleanPast(id, x) : y)) });
+}
+
+export function removePast(data: AppData, key: string, id: string, today: IsoDate): AppData {
+  const info = findPatient(data, key, today)?.info ?? {};
+  return setPatientInfo(data, key, { ...info, past: (info.past ?? []).filter((y) => y.id !== id) });
 }
 
 // ---------- Снимки ----------

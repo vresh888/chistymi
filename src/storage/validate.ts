@@ -2,7 +2,7 @@
 // Цель — не пустить в приложение битые данные, которые сломают расчёты.
 
 import { defaultServices } from '../app/priceList';
-import type { AppData, Appointment, AppointmentStatus, MonthCosts, MonthlyExpense, PatientInfo, Xray, Payment, Plan, PlanItem, PlanStep, Service, Settings } from '../calc/types';
+import type { AppData, Appointment, AppointmentStatus, MonthCosts, MonthlyExpense, PatientInfo, PastTreatment, Xray, Payment, Plan, PlanItem, PlanStep, Service, Settings } from '../calc/types';
 
 /** Налог в месяц — прочий расход врача (решил владелец 16.12.2026). */
 export const TAX_EXPENSE: MonthlyExpense = { id: 'tax', name: 'Налог', amount: 13000 };
@@ -226,6 +226,25 @@ function patientInfoMap(x: unknown): Record<string, PatientInfo> {
         const r: Xray = { id: str(x, 'id', w), date: str(x, 'date', w, /^\d{4}-\d{2}-\d{2}$/) };
         const caption = optStr(x, 'caption', w);
         if (caption) r.caption = caption;
+        return r;
+      });
+    }
+    const name = optStr(v, 'name', w);
+    const phone = optStr(v, 'phone', w);
+    if (name) info.name = name;
+    if (phone) info.phone = phone;
+    if (v.past !== undefined) {
+      if (!Array.isArray(v.past)) fail(w + ': прошлое лечение');
+      info.past = v.past.map((x: unknown) => {
+        if (!isObj(x)) fail(w + ': прошлое лечение');
+        const r: PastTreatment = { id: str(x, 'id', w), date: str(x, 'date', w, /^\d{4}-\d{2}-\d{2}$/), name: str(x, 'name', w) };
+        const serviceId = optStr(x, 'serviceId', w);
+        const teeth = optStr(x, 'teeth', w);
+        const comment = optStr(x, 'comment', w);
+        if (serviceId) r.serviceId = serviceId;
+        if (teeth) r.teeth = teeth;
+        if (comment) r.comment = comment;
+        if (x.price !== undefined) r.price = num(x, 'price', w);
         return r;
       });
     }

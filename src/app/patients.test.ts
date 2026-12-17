@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppData } from '../calc/types';
 import { emptyData } from '../storage/validate';
 import { acceptVisit, addAppointment, cancelVisit } from './actions';
-import { addXrays, allXrayIds, deletePatient, editPatient, findPatient, matchesQuery, removeXray, updateXray, nameKey, normPhone, patientOfAppointment, patientOfPlan, patients, setPatientInfo, splitName } from './patients';
+import { addPast, addPatient, addXrays, allXrayIds, deletePatient, editPatient, removePast, updatePast, findPatient, matchesQuery, removeXray, updateXray, nameKey, normPhone, patientOfAppointment, patientOfPlan, patients, setPatientInfo, splitName } from './patients';
 import { addItem, addPlan, bookStep } from './plans';
 
 const TODAY = '2026-12-16';
@@ -210,5 +210,63 @@ describe('удаление карточки', () => {
     expect(d.plans).toEqual([]);
     expect(d.patientInfo).toEqual({});
     expect(allXrayIds(d)).toEqual([]);
+  });
+});
+describe('карточка без записей и лечение до приложения', () => {
+  it('новая карточка с прошлым лечением; потом запись с тем же телефоном — та же карточка', () => {
+    let d = base();
+    const r = addPatient(d, { name: 'Смирнова Ольга', phone: '+7 900 777 00 01', allergy: false }, TODAY);
+    expect(r.existed).toBe(false);
+    d = r.data;
+    let p = findPatient(d, r.key, TODAY)!;
+    expect(p.name).toBe('Смирнова Ольга');
+    expect(p.phone).toBe('+7 900 777 00 01');
+    expect(p.visits).toEqual([]);
+
+    d = addPast(d, r.key, { date: '2025-03-10', name: 'Лечение кариеса, пломба', serviceId: 'caries', teeth: ' 36 ', price: 6500 }, 'h1', TODAY);
+    d = addPast(d, r.key, { date: '2025-09-01', name: 'Чистка' }, 'h2', TODAY);
+    p = findPatient(d, r.key, TODAY)!;
+    expect(p.past.map((x) => x.id)).toEqual(['h2', 'h1']);
+    expect(p.past[1]).toEqual({ id: 'h1', date: '2025-03-10', name: 'Лечение кариеса, пломба', serviceId: 'caries', teeth: '36', price: 6500 });
+    expect(p.since).toBe('2025-03-10');
+    // Прошлое лечение в доход не входит.
+    expect(p.paid).toBe(0);
+
+    // Повторно завести того же человека нельзя — откроется его карточка.
+    expect(addPatient(d, { name: 'Ольга С.', phone: '8 900 777 00 01' }, TODAY).existed).toBe(true);
+
+    d = visit(d, 'Смирнова О.', '8 (900) 777-00-01', '2026-12-20').data;
+    const list = patients(d, TODAY);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.visits).toHaveLength(1);
+    expect(list[0]!.past).toHaveLength(2);
+    expect(list[0]!.info.allergy).toBe(false);
+
+    d = updatePast(d, list[0]!.key, 'h2', { date: '2025-09-02', name: 'Профгигиена', price: 4000 }, TODAY);
+    d = removePast(d, list[0]!.key, 'h1', TODAY);
+    expect(findPatient(d, list[0]!.key, TODAY)!.past).toEqual([{ id: 'h2', date: '2025-09-02', name: 'Профгигиена', price: 4000 }]);
+  });
+
+  it('без телефона — по имени; запись с тем же именем попадает в эту карточку', () => {
+    let d = base();
+    const r = addPatient(d, { name: 'Петров Пётр', phone: '' }, TODAY);
+    d = addPast(r.data, r.key, { date: '2024-05-05', name: 'Удаление зуба', teeth: '48' }, 'h1', TODAY);
+    d = visit(d, 'Пётр Петров', undefined, '2026-12-20').data;
+    const list = patients(d, TODAY);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.past).toHaveLength(1);
+  });
+
+  it('у карточки без записей можно поменять имя и телефон, её можно удалить', () => {
+    let d = base();
+    const r = addPatient(d, { name: 'Иванов Иван', phone: '' }, TODAY);
+    d = addPast(r.data, r.key, { date: '2024-05-05', name: 'Пломба' }, 'h1', TODAY);
+    const e = editPatient(d, r.key, { name: 'Иванов Иван Иванович', phone: '+7 900 100 20 30' }, TODAY);
+    expect(e.key).toBe('p:9001002030');
+    const p = findPatient(e.data, e.key, TODAY)!;
+    expect(p.name).toBe('Иванов Иван Иванович');
+    expect(p.past).toHaveLength(1);
+    expect(patients(e.data, TODAY)).toHaveLength(1);
+    expect(deletePatient(e.data, e.key, TODAY).patientInfo).toEqual({});
   });
 });
