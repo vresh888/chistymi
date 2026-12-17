@@ -623,7 +623,7 @@ function AppointmentForm({
         Комментарий
         <input id="f-comment" autoComplete="off" value={comment} placeholder="Например: боится уколов" onInput={(e) => setComment((e.target as HTMLInputElement).value)} />
       </label>
-      {isNew && nd && !isShift(d, nd) && <p class="hint">{weekdayShort(nd)}: смены нет. Отметить её можно потом в «Смены».</p>}
+      {isNew && nd && !isShift(d, nd) && <p class="hint">{weekdayShort(nd)}: смены нет. Отметить её можно потом во вкладке «Смены».</p>}
       {clash && <p class="warn-text">Время пересекается: {clash.patient}, {clash.time}</p>}
       {a && (a.status === 'wait' || a.status === 'ok') && (
         <>
