@@ -15,12 +15,14 @@ interface Props {
   focusFirstField?: boolean;
   /** Кнопка подтверждения красная — для удаления. */
   danger?: boolean;
+  /** Дополнительный класс окна — для своего вида (например, «Новая запись»). */
+  tone?: string;
   children?: ComponentChildren;
 }
 
 let seq = 0;
 
-export function Sheet({ title, subtitle, onClose, confirmLabel, onConfirm, confirmDisabled, focusFirstField, danger, children }: Props) {
+export function Sheet({ title, subtitle, onClose, confirmLabel, onConfirm, confirmDisabled, focusFirstField, danger, tone, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useRef('sheet-title-' + ++seq).current;
@@ -36,7 +38,7 @@ export function Sheet({ title, subtitle, onClose, confirmLabel, onConfirm, confi
   return (
     <dialog
       ref={ref}
-      class="sheet"
+      class={tone ? 'sheet ' + tone : 'sheet'}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
@@ -61,7 +63,7 @@ export function Sheet({ title, subtitle, onClose, confirmLabel, onConfirm, confi
         {subtitle && <p class="sheet-sub">{subtitle}</p>}
         {children && <div class="sheet-body">{children}</div>}
         <div class="sheet-actions">
-          <button type="button" class="btn" onClick={onClose}>
+          <button type="button" class={onConfirm ? 'btn btn-cancel' : 'btn btn-close'} onClick={onClose}>
             {onConfirm ? 'Отмена' : 'Закрыть'}
           </button>
           {onConfirm && (
