@@ -395,7 +395,7 @@ function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string })
           <p class="hint">Вместе с карточкой удалится всё, что о ней известно:</p>
           <ul class="del-list">
             <li>записи: {p.visits.length}{p.next ? ', в том числе будущая' : ''}</li>
-            {p.paid > 0 && <li>оплаты {rub(p.paid)}: они уйдут из «Чистыми» и «Итогов» тех дней</li>}
+            {p.paid > 0 && <li>оплаты {rub(p.paid)}: они уйдут из итога тех дней и из «Итогов»</li>}
             {p.plans.length > 0 && <li>план лечения</li>}
             {(p.info.xrays?.length ?? 0) > 0 && <li>снимки: {p.info.xrays!.length}</li>}
             {p.past.length > 0 && <li>ранее проведённое лечение: {p.past.length}</li>}

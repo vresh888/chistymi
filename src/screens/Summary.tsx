@@ -60,8 +60,8 @@ export function SummaryScreen() {
         </div>
       </div>
 
-      <section class="hero" style={{ padding: 22 }} aria-label={'Чистыми за ' + per + ' дней'}>
-        <div style={{ fontSize: 15, fontWeight: 500 }}>Чистыми за {per} дней</div>
+      <section class="hero" style={{ padding: 22 }} aria-label={'Итог за ' + per + ' дней'}>
+        <div style={{ fontSize: 15, fontWeight: 500 }}>Итог за {per} дней</div>
         <div class="hero-sum num" style={{ fontSize: 'clamp(38px, 12vw, 50px)', margin: '6px 0' }}>{rub(p.total)}</div>
         <div style={{ fontSize: 15 }}>
           {p.shifts ? shiftsWord(p.shifts) + ' · в среднем ' + rub(p.avgPerShift) + ' за смену' : 'Смен за этот период не было'}
@@ -139,7 +139,7 @@ export function SummaryScreen() {
               </div>
             </>
           )}
-          <div class="month-total"><span>Чистыми за месяц</span><b>{rub(mr.net)}</b></div>
+          <div class="month-total"><span>Итого за месяц</span><b>{rub(mr.net)}</b></div>
         </div>
         {mr.materials === undefined && (
           <p class="warn-text" style={{ marginTop: 8 }}>
@@ -157,7 +157,7 @@ export function SummaryScreen() {
           </div>
           <p class="hint">
             Записано на даты {rub(forecast.booked)}, ещё не записано {rub(forecast.unbooked)}
-            {forecast.waiting > 0 ? ' — пациентов ждут записи: ' + forecast.waiting : ''}. В «Чистыми» не входит, пока пациент не заплатил.
+            {forecast.waiting > 0 ? ' — пациентов ждут записи: ' + forecast.waiting : ''}. В итог не входит, пока пациент не заплатил.
           </p>
           {forecast.waiting > 0 && (
             <button type="button" class="btn btn-ghost" style={{ marginTop: 10 }} onClick={() => { openPlanId.value = null; tab.value = 'plans'; scrollTo(0, 0); }}>

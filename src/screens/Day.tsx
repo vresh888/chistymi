@@ -116,22 +116,20 @@ export function DayScreen() {
         </button>
       </div>
 
-      <section class="hero" aria-label="Чистыми за день">
-        <button type="button" class="hero-btn" aria-expanded={heroOpen} onClick={() => setHeroOpen(!heroOpen)}>
-          <span class="hero-top">
-            <span>{open.length ? 'Чистыми на сейчас' : 'Чистыми за день'}</span>
-            <span class="hero-hint">
-              {heroOpen ? 'Свернуть' : 'Подробнее'}
-              <IconDown />
-            </span>
+      <section class="hero hero-day" aria-label="Итог дня">
+        <button type="button" class="hero-btn" aria-expanded={heroOpen} aria-label={(heroOpen ? 'Свернуть' : 'Подробнее') + ': итог дня ' + rub(r.net)} onClick={() => setHeroOpen(!heroOpen)}>
+          <span class="hero-label">
+            Итог дня
+            {open.length > 0 && <small>на сейчас</small>}
           </span>
           <span class="hero-sum num">{rub(r.net)}</span>
+          <IconDown />
         </button>
         {heroOpen && (
           <div class="hero-more">
             <div class="rows">
               <div><span>Получено</span><b>{rub(r.received)}</b></div>
-              <div><span>Материалы и лаборатория</span><b>за месяц, в «Итогах»</b></div>
+              <div><span>Материалы и лаборатория</span><b style={{ fontWeight: 500, opacity: 0.75 }}>в итоге месяца</b></div>
               {shift ? (
                 <>
                   <div><span>Ассистент</span><b>{rub(-r.assistant)}</b></div>
