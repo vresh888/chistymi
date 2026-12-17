@@ -7,6 +7,8 @@ import { shortDate, todayIso } from '../app/dates';
 import { monthGrid, monthTitle, repeatPreviousMonth, shiftMonth, shiftsIn } from '../app/month';
 import { commit, data } from '../app/store';
 import { IconLeft, IconRight } from '../ui/icons';
+import { Sheet } from '../ui/Sheet';
+import { useState } from 'preact/hooks';
 
 const currentMonth = signal(monthOf(todayIso()));
 
@@ -23,10 +25,10 @@ export function ShiftsScreen() {
   const prevCount = shiftsIn(d, shiftMonth(month, -1)).length;
   const perShiftRent = shiftCost(s).rent;
 
-  function toggle(date: string) {
-    const on = marked.has(date);
-    commit(toggleShift(d, date), (on ? 'Смена снята: ' : 'Смена отмечена: ') + shortDate(date));
-  }
+  // Смена отмечается и снимается только после подтверждения в окне — без плашки «Отменить».
+  const [ask, setAsk] = useState<string | 'repeat' | null>(null);
+  const visitsOn = (date: string) => d.appointments.filter((a) => a.status !== 'no' && a.date === date).length;
+  const repeatAdds = prevCount > 0 ? shiftsIn(repeatPreviousMonth(d, month), month).length - count : 0;
 
   return (
     <div class="screen">
@@ -59,7 +61,7 @@ export function ShiftsScreen() {
             const label =
               shortDate(date) + (on ? ', смена' : '') + (withVisits.has(date) ? ', есть записи' : '') + (date === today ? ', сегодня' : '');
             return (
-              <button type="button" class={cls} aria-pressed={on} aria-label={label} onClick={() => toggle(date)}>
+              <button type="button" class={cls} aria-pressed={on} aria-label={label} onClick={() => setAsk(date)}>
                 {Number(date.slice(8))}
                 {withVisits.has(date) && <i class="cal-dot" aria-hidden="true" />}
               </button>
@@ -67,8 +69,8 @@ export function ShiftsScreen() {
           })}
         </div>
         <div class="cal-legend" aria-hidden="true">
-          <span><i style={{ background: 'var(--ink)' }} />прошла</span>
-          <span><i style={{ background: 'var(--accent)' }} />впереди</span>
+          <span><i style={{ background: 'var(--good)' }} />смена</span>
+          <span><i style={{ background: '#cfe6d9' }} />прошла</span>
           <span><i class="ring" />сегодня</span>
           <span><i class="dot" />записи</span>
         </div>
@@ -90,11 +92,56 @@ export function ShiftsScreen() {
 
       {prevCount > 0 && (
         <div style={{ marginTop: 14 }}>
-          <button type="button" class="btn btn-ghost btn-wide" onClick={() => commit(repeatPreviousMonth(d, month), 'Смены отмечены как в прошлом месяце')}>
+          <button type="button" class="btn btn-ghost btn-wide" onClick={() => setAsk('repeat')}>
             Отметить те же числа, что в прошлом месяце
           </button>
         </div>
       )}
+
+      {ask === 'repeat' && (
+        <Sheet
+          title="Отметить те же числа, что в прошлом месяце?"
+          subtitle={repeatAdds > 0 ? 'Добавится смен: ' + repeatAdds + '. Уже отмеченные останутся.' : 'Все эти числа уже отмечены.'}
+          confirmLabel="Да, отметить"
+          confirmDisabled={repeatAdds <= 0}
+          onClose={() => setAsk(null)}
+          onConfirm={() => {
+            commit(repeatPreviousMonth(d, month), 'Смены отмечены: ' + repeatAdds, false);
+            setAsk(null);
+          }}
+        />
+      )}
+      {ask && ask !== 'repeat' && (marked.has(ask) ? (
+        <Sheet
+          title={'Снять смену: ' + shortDate(ask) + '?'}
+          confirmLabel="Да, снять"
+          danger
+          onClose={() => setAsk(null)}
+          onConfirm={() => {
+            commit(toggleShift(d, ask), 'Смена снята: ' + shortDate(ask), false);
+            setAsk(null);
+          }}
+        >
+          <p class="hint">
+            {visitsOn(ask) > 0 ? 'Записи этого дня (' + visitsOn(ask) + ') останутся. ' : ''}
+            Ассистент и доля аренды за этот день перестанут вычитаться.
+          </p>
+        </Sheet>
+      ) : (
+        <Sheet
+          title={'Отметить смену: ' + shortDate(ask) + '?'}
+          confirmLabel="Да, отметить"
+          onClose={() => setAsk(null)}
+          onConfirm={() => {
+            commit(toggleShift(d, ask), 'Смена отмечена: ' + shortDate(ask), false);
+            setAsk(null);
+          }}
+        >
+          <p class="hint">
+            В этот день вычтутся ассистент {rub(s.assistantPerShift)} и доля аренды {rub(perShiftRent)}.
+          </p>
+        </Sheet>
+      ))}
     </div>
   );
 }

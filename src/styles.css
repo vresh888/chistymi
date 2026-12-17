@@ -456,3 +456,6 @@ dialog.xr-viewer .xr-actions .xr-del { color: #ffb3b3; }
 .hero-day .hero-more { padding: 0 14px 10px; font-size: 14px; }
 .hero-day .rows > div { font-size: 14px; gap: 10px; }
 .hero-day .rows b { text-align: right; }
+/* Смены: отмеченные дни зелёные, прошедшие — бледно-зелёные. */
+.cal .cal-day.on { background: var(--good); color: #fff; }
+.cal .cal-day.on-past { background: #cfe6d9; color: var(--good); }
