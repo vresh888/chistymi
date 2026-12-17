@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { isShift, rub } from '../calc/calc';
 import type { AppData, Appointment, Plan, PlanItem, PlanSection, PlanStep } from '../calc/types';
 import { cancelVisit, findOverlap } from '../app/actions';
+import { ClashSheet } from '../ui/ClashSheet';
 import { shortDate, todayIso, weekdayShort } from '../app/dates';
 import { goToDay, goToPatient, openPlanId, planDraft } from '../app/nav';
 import { patientOfPlan, setPatientInfo } from '../app/patients';
@@ -878,14 +879,16 @@ function BookSheet({ d, plan, step, onClose, onBook }: { d: AppData; plan: Plan;
   const minutes = step.items.reduce((m, i) => m + (d.services.find((s) => s.id === i.serviceId)?.minutes ?? 0), 0) || 60;
   const index = plan.steps.findIndex((s) => s.id === step.id);
   const clash = date && time ? findOverlap(d, date, time, minutes) : undefined;
+  const [askClash, setAskClash] = useState(false);
   return (
+    <>
     <Sheet
       title={'Записать этап ' + (index + 1)}
       subtitle={plan.patient + ' · ' + step.items.map((i) => serviceName(d, i.serviceId)).join(', ') + ' · ' + rub(stepTotal(step)) + ' · ' + minutes + ' мин'}
       confirmLabel="Да, записать"
       confirmDisabled={!date || !time}
       onClose={onClose}
-      onConfirm={() => onBook(date, time)}
+      onConfirm={() => (clash ? setAskClash(true) : onBook(date, time))}
     >
       <div class="grid2">
         <label class="field" for="bk-date">
@@ -908,5 +911,7 @@ function BookSheet({ d, plan, step, onClose, onBook }: { d: AppData; plan: Plan;
         </p>
       )}
     </Sheet>
+    {askClash && clash && <ClashSheet clash={clash} who={plan.patient} when={when(date, time)} yes="Да, записать" onClose={() => setAskClash(false)} onYes={() => onBook(date, time)} />}
+    </>
   );
 }

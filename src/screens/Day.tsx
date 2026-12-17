@@ -20,6 +20,7 @@ import {
 import { dayDate, goToPatient, goToPlan, tab, visitDraft } from '../app/nav';
 import { patientOfAppointment, patients, setPatientInfo } from '../app/patients';
 import { AllergyField, AllergyStar, type AllergyValue } from '../ui/AllergyField';
+import { ClashSheet } from '../ui/ClashSheet';
 import { MaterialsSheet, monthToClose, monthWord } from '../ui/MaterialsSheet';
 import { DatePickerSheet } from '../ui/DatePickerSheet';
 import { daysInMonth, shiftMonth } from '../app/month';
@@ -452,14 +453,16 @@ function MoveSheet({
   const [nt, setNt] = useState(a.time);
   const clash = nd && nt ? findOverlap(d, nd, nt, a.minutes, a.id) : undefined;
   const same = nd === a.date && nt === a.time;
+  const [askClash, setAskClash] = useState(false);
   return (
+    <>
     <Sheet
       title={'Перенести визит: ' + a.patient + '?'}
       subtitle={'Сейчас: ' + dayTitle(a.date, today).toLowerCase() + ', ' + a.time}
       confirmLabel="Перенести"
       confirmDisabled={!nd || !nt || same}
       onClose={onClose}
-      onConfirm={() => onDone(nd, nt)}
+      onConfirm={() => (clash ? setAskClash(true) : onDone(nd, nt))}
     >
       <div class="grid2">
         <label class="field" for="mv-date">
@@ -474,6 +477,8 @@ function MoveSheet({
       {nd && <p class="hint">{weekdayShort(nd)}: {isShift(d, nd) ? 'есть смена' : 'смены нет'}. После переноса визит снова ждёт подтверждения.</p>}
       {clash && <p class="warn-text">Время пересекается: {clash.patient}, {clash.time}</p>}
     </Sheet>
+    {askClash && clash && <ClashSheet clash={clash} who={a.patient} when={shortDate(nd) + ', ' + nt} yes="Да, перенести" onClose={() => setAskClash(false)} onYes={() => onDone(nd, nt)} />}
+    </>
   );
 }
 
@@ -532,6 +537,7 @@ function AppointmentForm({
   const [allergyTouched, setAllergyTouched] = useState<AllergyValue | null>(null);
   // «Пациент отменил визит» и «Вернуть в запланированные» — через «Да, …» (решил владелец 17.12.2026).
   const [ask, setAsk] = useState<'cancel' | 'reopen' | null>(null);
+  const [askClash, setAskClash] = useState(false);
   const allergy: AllergyValue = allergyTouched ?? { allergy: known?.info.allergy, allergyNote: known?.info.allergyNote };
 
   function save() {
@@ -568,7 +574,7 @@ function AppointmentForm({
       confirmDisabled={!canSave}
       focusFirstField={isNew}
       onClose={onClose}
-      onConfirm={save}
+      onConfirm={() => (clash ? setAskClash(true) : save())}
     >
       <label class="field" for="f-patient">
         Пациент
@@ -637,6 +643,7 @@ function AppointmentForm({
         </button>
       )}
     </Sheet>
+    {askClash && clash && <ClashSheet clash={clash} who={patient} when={shortDate(nd) + ', ' + nt} yes="Да, записать" onClose={() => setAskClash(false)} onYes={save} />}
     {a && ask && (
       <Sheet
         title={ask === 'cancel' ? a.patient + ': отменил визит?' : a.patient + ': вернуть в запланированные?'}
