@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyData } from '../storage/validate';
 import { DEFAULT_CONSENT, pdfFileName, planDocument } from './planPdf';
 import { addItem, addPlan, addStep } from './plans';
-import { sideChart } from './teeth';
+import { sideChart } from './atlasChart';
 
 // Вымышленный пациент.
 function plan() {
@@ -27,15 +27,14 @@ describe('PDF плана', () => {
     const doc = planDocument(data, p, '2026-12-16');
     const t = texts(doc.content);
     expect(t).toContain('План лечения');
-    expect(t).toContain('Орлова Марина Ивановна');
+    expect(t).toContain('Пациент:   Орлова Марина Ивановна');
     expect(t).toContain('16.12.2026');
     expect(t.some((x) => x.startsWith('Уважаемый(ая) Марина Ивановна,'))).toBe(true);
-    expect(t).toContain('1 этап');
-    expect(t).toContain('2 этап');
-    expect(t).not.toContain('3 этап');
-    expect(t).toContain('14 000 ₽');
-    expect(t).toContain('ИТОГО ПО ПРАЙСУ');
-    expect(t).toContain('19 000 ₽');
+    expect(t).toContain('1 Этап');
+    expect(t).toContain('2 Этап');
+    expect(t).not.toContain('3 Этап');
+    expect(t).toContain('14 000');
+    expect(t).toContain('ИТОГО ПО ПРАЙСУ: 19 000 ₽');
     expect(t).toContain('16, 26');
     expect(t.some((x) => x.startsWith('Оплата лечения пациентом'))).toBe(true);
     expect(pdfFileName(p)).toBe('План лечения Орлова М..pdf');
@@ -53,8 +52,13 @@ describe('PDF плана', () => {
   it('схема зубов: все 32 номера и метки', () => {
     const marks = new Map([[16, ['fill' as const]], [38, ['out' as const]]]);
     const c = sideChart(marks, false);
+    // 32 зуба-контура из атласа и 32 номера
     for (const n of [18, 11, 21, 28, 48, 41, 31, 38]) expect(c.svg).toContain('>' + n + '</text>');
     expect(c.svg).toContain('#20a35a');
     expect(c.svg).toContain('#e0262b');
+    expect(c.svg.match(/<text /g)?.length).toBe(32);
+    expect(c.svg.match(/<circle [^>]*#20a35a/g)?.length).toBe(1); // лечение — зелёный кружок
+    const milk = sideChart(new Map([[55, ['fill' as const]]]), true);
+    for (const n of [55, 51, 61, 65, 85, 81, 71, 75]) expect(milk.svg).toContain('>' + n + '</text>');
   });
 });
