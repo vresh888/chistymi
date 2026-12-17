@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { isShift, rub } from '../calc/calc';
-import type { AppData, Plan, PlanItem, PlanStep } from '../calc/types';
-import { findOverlap } from '../app/actions';
+import type { AppData, Appointment, Plan, PlanItem, PlanStep } from '../calc/types';
+import { cancelVisit, findOverlap } from '../app/actions';
 import { shortDate, todayIso, weekdayShort } from '../app/dates';
 import { goToDay, goToPatient, openPlanId, planDraft } from '../app/nav';
 import { patientOfPlan, setPatientInfo } from '../app/patients';
@@ -133,6 +133,7 @@ type SheetState =
   | { kind: 'item'; teeth: string; item?: PlanItem; stepId: string }
   | { kind: 'step'; step: PlanStep }
   | { kind: 'book'; step: PlanStep }
+  | { kind: 'cancel'; index: number; a: Appointment }
   | { kind: 'pdf'; blob: Blob }
   | null;
 
@@ -258,6 +259,7 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
             onItem={(item) => setSheet({ kind: 'item', teeth: item.teeth, item, stepId: s.id })}
             onMenu={() => setSheet({ kind: 'step', step: s })}
             onBook={() => setSheet({ kind: 'book', step: s })}
+            onCancel={(a) => setSheet({ kind: 'cancel', index: i, a })}
           />
         ))}
       </div>
@@ -354,6 +356,21 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
           }}
         />
       )}
+      {sheet?.kind === 'cancel' && (
+        <Sheet
+          title={'Отменить запись этапа ' + (sheet.index + 1) + '?'}
+          subtitle={when(sheet.a.date, sheet.a.time) + ' · ' + sheet.a.patient}
+          confirmLabel="Да, отменить"
+          danger
+          onClose={close}
+          onConfirm={() => {
+            commit(cancelVisit(d, sheet.a.id), 'Запись этапа ' + (sheet.index + 1) + ' отменена');
+            close();
+          }}
+        >
+          <p class="hint">Этап снова станет «не записан», его можно будет записать на другую дату. В календаре запись останется отменённой.</p>
+        </Sheet>
+      )}
       {sheet?.kind === 'book' && (
         <BookSheet
           d={d}
@@ -399,6 +416,7 @@ function StepCard({
   onItem,
   onMenu,
   onBook,
+  onCancel,
 }: {
   d: AppData;
   step: PlanStep;
@@ -408,6 +426,7 @@ function StepCard({
   onItem: (i: PlanItem) => void;
   onMenu: () => void;
   onBook: () => void;
+  onCancel: (a: Appointment) => void;
 }) {
   const st = stepState(d, step.id);
   return (
@@ -461,22 +480,37 @@ function StepCard({
         <div style={{ marginTop: 10 }}>
           {st.kind === 'done' && <span class="pchip pchip-done">сделано {shortDate(st.a.date)}</span>}
           {st.kind === 'booked' && (
-            <button
-              type="button"
-              class="pchip pchip-next"
-              onClick={(e) => {
-                e.stopPropagation();
-                goToDay(st.a.date);
-              }}
-            >
-              записан: {when(st.a.date, st.a.time)} ›
-            </button>
+            <>
+              <button
+                type="button"
+                class="btn btn-book booked"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  goToDay(st.a.date);
+                }}
+              >
+                <span>
+                  ✓ {st.a.status === 'ok' ? 'Подтверждён' : 'Записан'}: {when(st.a.date, st.a.time)} ›
+                </span>
+              </button>
+              <button
+                type="button"
+                class="link-danger"
+                style={{ display: 'block', margin: '4px auto 0' }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCancel(st.a);
+                }}
+              >
+                Отменить запись этапа
+              </button>
+            </>
           )}
           {st.kind === 'none' &&
             (canBook(d, step) ? (
               <button
                 type="button"
-                class="btn"
+                class="btn btn-book"
                 onClick={(e) => {
                   e.stopPropagation();
                   onBook();
