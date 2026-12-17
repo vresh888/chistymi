@@ -269,6 +269,24 @@ export function setPatientInfo(data: AppData, key: string, info: PatientInfo): A
   return d;
 }
 
+/**
+ * Удалить карточку: все записи пациента (с оплатами), его планы, аллергию, примечание и снимки.
+ * Картинки снимков стираются при следующем запуске — до этого работает «Отменить».
+ */
+export function deletePatient(data: AppData, key: string, today: IsoDate): AppData {
+  const p = findPatient(data, key, today);
+  if (!p) throw new Error('Пациент не найден');
+  const g = groups(data).find((x) => x.key === key);
+  const ids = new Set(p.visits.map((v) => v.id));
+  const planIds = new Set(p.plans.map((x) => x.id));
+  const d = structuredClone(data);
+  d.appointments = d.appointments.filter((a) => !ids.has(a.id));
+  d.plans = d.plans.filter((x) => !planIds.has(x.id));
+  d.patientInfo = { ...(d.patientInfo ?? {}) };
+  for (const k of g ? aliases(g) : [key]) delete d.patientInfo[k];
+  return d;
+}
+
 // ---------- Снимки ----------
 
 /** Добавить снимки в карточку (картинки к этому моменту уже сохранены, см. src/storage/images.ts). */

@@ -7,7 +7,7 @@ import type { AppData, Appointment } from '../calc/types';
 import { normalizePhone } from '../app/actions';
 import { dayTitle, shortDate, todayIso } from '../app/dates';
 import { goToDay, goToPatient, goToPlan, openPatientKey, planDraft, tab, visitDraft } from '../app/nav';
-import { editPatient, findPatient, matchesQuery, type Patient, patients, setPatientInfo, splitName } from '../app/patients';
+import { deletePatient, editPatient, findPatient, matchesQuery, type Patient, patients, setPatientInfo, splitName } from '../app/patients';
 import { AllergyField, AllergyStar, type AllergyValue } from '../ui/AllergyField';
 import { planOfAppointment, planSummary, stepState } from '../app/plans';
 import { commit, data } from '../app/store';
@@ -115,6 +115,7 @@ function initials(name: string) {
 function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string }) {
   const [editing, setEditing] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const tel = normalizePhone(p.phone);
 
   function newVisit() {
@@ -300,6 +301,34 @@ function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string })
         </div>
       )}
 
+      <button type="button" class="link-danger" style={{ display: 'block', margin: '18px auto 6px' }} onClick={() => setDeleting(true)}>
+        Удалить карточку
+      </button>
+
+      {deleting && (
+        <Sheet
+          title={'Удалить карточку ' + p.name + '?'}
+          confirmLabel="Да, удалить"
+          danger
+          onClose={() => setDeleting(false)}
+          onConfirm={() => {
+            const next = deletePatient(d, p.key, today);
+            setDeleting(false);
+            openPatientKey.value = null;
+            commit(next, 'Карточка удалена');
+          }}
+        >
+          <p class="hint">Вместе с карточкой удалится всё, что о ней известно:</p>
+          <ul class="del-list">
+            <li>записи: {p.visits.length}{p.next ? ', в том числе будущая' : ''}</li>
+            {p.paid > 0 && <li>оплаты {rub(p.paid)}: они уйдут из «Чистыми» и «Итогов» тех дней</li>}
+            {p.plans.length > 0 && <li>план лечения</li>}
+            {(p.info.xrays?.length ?? 0) > 0 && <li>снимки: {p.info.xrays!.length}</li>}
+            {(p.info.note || p.info.allergy !== undefined) && <li>примечание и отметка об аллергии</li>}
+          </ul>
+          <p class="hint">Несколько секунд можно будет вернуть кнопкой «Отменить».</p>
+        </Sheet>
+      )}
       {noteOpen && (
         <NoteSheet
           note={p.info.note ?? ''}

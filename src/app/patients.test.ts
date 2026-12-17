@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppData } from '../calc/types';
 import { emptyData } from '../storage/validate';
 import { acceptVisit, addAppointment, cancelVisit } from './actions';
-import { addXrays, allXrayIds, editPatient, findPatient, matchesQuery, removeXray, updateXray, nameKey, normPhone, patientOfAppointment, patientOfPlan, patients, setPatientInfo, splitName } from './patients';
+import { addXrays, allXrayIds, deletePatient, editPatient, findPatient, matchesQuery, removeXray, updateXray, nameKey, normPhone, patientOfAppointment, patientOfPlan, patients, setPatientInfo, splitName } from './patients';
 import { addItem, addPlan, bookStep } from './plans';
 
 const TODAY = '2026-12-16';
@@ -191,5 +191,24 @@ describe('снимки в карточке', () => {
     const p = findPatient(d, key, TODAY)!;
     d = setPatientInfo(d, key, { ...p.info, note: 'заметка', allergy: true });
     expect(findPatient(d, key, TODAY)!.info.xrays).toEqual([{ id: 'x1', date: '2026-12-02' }]);
+  });
+});
+describe('удаление карточки', () => {
+  it('уходят записи с оплатами, план, аллергия и снимки; другие пациенты не трогаются', () => {
+    let d = base();
+    const r = visit(d, 'Орлова Марина', '+7 900 123-45-67', '2026-12-02');
+    d = acceptVisit(r.data, r.id, { paid: 7000, cost: 0 }).data;
+    d = addPlan(d, { lastName: 'Орлова', firstName: 'Марина', middleName: '', phone: '8 900 123 45 67' }, TODAY).data;
+    d = visit(d, 'Игорь М.', undefined, '2026-12-20').data;
+    const key = 'p:9001234567';
+    d = setPatientInfo(d, key, { allergy: true, xrays: [{ id: 'x1', date: '2026-12-02' }] });
+    expect(findPatient(d, key, TODAY)!.plans).toHaveLength(1);
+
+    d = deletePatient(d, key, TODAY);
+    expect(findPatient(d, key, TODAY)).toBeUndefined();
+    expect(d.appointments.map((a) => a.patient)).toEqual(['Игорь М.']);
+    expect(d.plans).toEqual([]);
+    expect(d.patientInfo).toEqual({});
+    expect(allXrayIds(d)).toEqual([]);
   });
 });

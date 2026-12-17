@@ -442,3 +442,4 @@ dialog.xr-viewer .icon-btn { background: rgba(255,255,255,.14); color: #fff; bor
 .xr-actions { display: flex; gap: 8px; padding: 8px 12px 14px; }
 dialog.xr-viewer .xr-actions .btn { flex: 1; background: rgba(255,255,255,.14); color: #fff; border: 0; }
 dialog.xr-viewer .xr-actions .xr-del { color: #ffb3b3; }
+.del-list { margin: 0; padding-left: 20px; font-size: 15px; display: flex; flex-direction: column; gap: 4px; }
