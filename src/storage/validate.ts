@@ -146,7 +146,9 @@ function planStep(x: unknown): PlanStep {
   const id = str(x, 'id', w);
   // Прежний формат: этап = одна услуга. Переносим в этап с одной строкой, id этапа сохраняется (связь с календарём).
   if (x.items === undefined && x.serviceId !== undefined) return { id, items: [planItem(x, id + '-1')] };
-  return { id, items: arr(x, 'items', w).map((i) => planItem(i)) };
+  const step: PlanStep = { id, items: arr(x, 'items', w).map((i) => planItem(i)) };
+  if (x.section === 'surg' || x.section === 'orth') step.section = x.section;
+  return step;
 }
 
 function plan(x: unknown): Plan {

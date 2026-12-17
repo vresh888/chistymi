@@ -3,7 +3,7 @@
 // поэтому перенос, отмена и «Принял» на экране «День» сразу видны в плане.
 
 import { paid } from '../calc/calc';
-import type { AppData, Appointment, IsoDate, Plan, PlanItem, PlanStep } from '../calc/types';
+import type { AppData, Appointment, IsoDate, Plan, PlanItem, PlanSection, PlanStep } from '../calc/types';
 import { addAppointment, newId } from './actions';
 import { sortTeeth, teethNumbers } from './teeth';
 
@@ -237,11 +237,51 @@ export function deletePlan(data: AppData, id: string): AppData {
   return d;
 }
 
-export function addStep(data: AppData, planId: string): { data: AppData; id: string } {
+// ---------- Разделы плана ----------
+
+export const SECTIONS: { id: PlanSection; label: string; to: string; hint: string; color: string }[] = [
+  { id: 'ther', label: 'Терапия', to: 'в терапию', hint: 'пломбы, каналы', color: '#20a35a' },
+  { id: 'surg', label: 'Хирургия', to: 'в хирургию', hint: 'удаление', color: '#e0262b' },
+  { id: 'orth', label: 'Ортопедия', to: 'в ортопедию', hint: 'коронки, виниры', color: '#e0a100' },
+];
+
+export const sectionOf = (s: PlanStep): PlanSection => s.section ?? 'ther';
+const sectionRank = (s: PlanStep) => SECTIONS.findIndex((x) => x.id === sectionOf(s));
+
+/** Этапы идут по разделам: терапия, хирургия, ортопедия; внутри раздела порядок сохраняется. Номера этапов сквозные. */
+function sortBySection(p: Plan) {
+  p.steps = p.steps.map((s, i) => [s, i] as const).sort((a, b) => sectionRank(a[0]) - sectionRank(b[0]) || a[1] - b[1]).map(([s]) => s);
+}
+
+/** Суммы по разделам (только разделы, где есть этапы). */
+export function sectionTotals(plan: Plan): { id: PlanSection; label: string; color: string; steps: number; total: number }[] {
+  return SECTIONS.map((x) => {
+    const steps = plan.steps.filter((s) => sectionOf(s) === x.id);
+    return { id: x.id, label: x.label, color: x.color, steps: steps.length, total: steps.reduce((t, s) => t + stepTotal(s), 0) };
+  }).filter((x) => x.steps > 0);
+}
+
+export function addStep(data: AppData, planId: string, section: PlanSection = 'ther'): { data: AppData; id: string } {
   const d = clone(data);
   const id = newId();
-  findPlan(d, planId).steps.push({ id, items: [] });
+  const p = findPlan(d, planId);
+  p.steps.push(section === 'ther' ? { id, items: [] } : { id, items: [], section });
+  sortBySection(p);
   return { data: d, id };
+}
+
+/** Перенести этап в другой раздел: встаёт последним в новом разделе. */
+export function setStepSection(data: AppData, planId: string, stepId: string, section: PlanSection): AppData {
+  const d = clone(data);
+  const p = findPlan(d, planId);
+  const i = p.steps.findIndex((s) => s.id === stepId);
+  if (i < 0) return d;
+  const [s] = p.steps.splice(i, 1);
+  if (section === 'ther') delete s!.section;
+  else s!.section = section;
+  p.steps.push(s!);
+  sortBySection(p);
+  return d;
 }
 
 /** Этап удаляется, запись в календаре остаётся. */
@@ -258,7 +298,8 @@ export function moveStep(data: AppData, planId: string, stepId: string, dir: -1 
   const p = findPlan(d, planId);
   const i = p.steps.findIndex((s) => s.id === stepId);
   const j = i + dir;
-  if (i < 0 || j < 0 || j >= p.steps.length) return d;
+  // Двигается только внутри своего раздела.
+  if (i < 0 || j < 0 || j >= p.steps.length || sectionOf(p.steps[i]!) !== sectionOf(p.steps[j]!)) return d;
   [p.steps[i], p.steps[j]] = [p.steps[j]!, p.steps[i]!];
   return d;
 }

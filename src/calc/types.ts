@@ -47,10 +47,15 @@ export interface PlanItem {
   qty: number;
 }
 
+/** Раздел плана (решено 17.12.2026): терапия, хирургия, ортопедия. Только для экрана, в PDF не делится. */
+export type PlanSection = 'ther' | 'surg' | 'orth';
+
 /** Этап плана = один визит в календаре. */
 export interface PlanStep {
   id: string;
   items: PlanItem[];
+  /** Нет поля — терапия (так читаются планы, созданные до разделов). */
+  section?: PlanSection;
 }
 
 /** План лечения. Сделан этап или записан — видно по записи в календаре с его planStepId. */

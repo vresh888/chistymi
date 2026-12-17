@@ -18,6 +18,8 @@ import {
   planOfAppointment,
   planSummary,
   plansForecast,
+  sectionTotals,
+  setStepSection,
   shortName,
   sortedPlans,
   stepState,
@@ -279,5 +281,37 @@ describe('прогноз, список, хранение', () => {
       steps: [{ id: 's1', items: [{ id: 's1-1', serviceId: 'emax', teeth: '26', price: 33000, qty: 1 }] }],
     });
     expect(stepState(d, 's1').kind).toBe('booked');
+  });
+});
+
+describe('разделы плана', () => {
+  it('новый этап встаёт в свой раздел, номера сквозные, суммы по разделам', () => {
+    const { data, planId, steps } = withPlan();
+    const o = addStep(data, planId, 'orth');
+    let d = addItem(o.data, planId, o.id, { serviceId: 'emax', teeth: '36', price: 33000, qty: 1 }).data;
+    const s = addStep(d, planId, 'surg');
+    d = s.data;
+    const p = d.plans[0]!;
+    expect(p.steps.map((x) => x.id)).toEqual([...steps, s.id, o.id]);
+    expect(sectionTotals(p)).toMatchObject([
+      { id: 'ther', steps: 3, total: 41000 },
+      { id: 'surg', steps: 1, total: 0 },
+      { id: 'orth', steps: 1, total: 33000 },
+    ]);
+  });
+
+  it('перенос в другой раздел и порядок внутри раздела', () => {
+    const { data, planId, steps } = withPlan();
+    let d = setStepSection(data, planId, steps[2], 'surg');
+    expect(d.plans[0]!.steps.map((x) => x.section)).toEqual([undefined, undefined, 'surg']);
+    d = setStepSection(d, planId, steps[0], 'orth');
+    expect(d.plans[0]!.steps.map((x) => x.id)).toEqual([steps[1], steps[2], steps[0]]);
+    // Через границу раздела этап не двигается.
+    expect(moveStep(d, planId, steps[2], 1).plans[0]!.steps.map((x) => x.id)).toEqual([steps[1], steps[2], steps[0]]);
+    d = setStepSection(d, planId, steps[0], 'ther');
+    expect(d.plans[0]!.steps[1]!.section).toBeUndefined();
+    // Раздел сохраняется при чтении данных.
+    const back = validateData(JSON.parse(JSON.stringify(setStepSection(d, planId, steps[1], 'orth'))));
+    expect(back.plans[0]!.steps.map((x) => x.section ?? 'ther')).toEqual(['ther', 'surg', 'orth']);
   });
 });

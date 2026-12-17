@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { isShift, rub } from '../calc/calc';
-import type { AppData, Appointment, Plan, PlanItem, PlanStep } from '../calc/types';
+import type { AppData, Appointment, Plan, PlanItem, PlanSection, PlanStep } from '../calc/types';
 import { cancelVisit, findOverlap } from '../app/actions';
 import { shortDate, todayIso, weekdayShort } from '../app/dates';
 import { goToDay, goToPatient, openPlanId, planDraft } from '../app/nav';
@@ -26,6 +26,10 @@ import {
   parseTeeth,
   type PatientInput,
   planSummary,
+  SECTIONS,
+  sectionOf,
+  sectionTotals,
+  setStepSection,
   sortedPlans,
   stepState,
   stepTotal,
@@ -131,6 +135,7 @@ type SheetState =
   | { kind: 'delete' }
   | { kind: 'item'; teeth: string; item?: PlanItem; stepId: string }
   | { kind: 'step'; step: PlanStep }
+  | { kind: 'newStep' }
   | { kind: 'book'; step: PlanStep }
   | { kind: 'cancel'; index: number; a: Appointment }
   | { kind: 'pdf'; blob: Blob }
@@ -161,17 +166,19 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
     if (!plan.steps.some((s) => s.id === activeId) && plan.steps[0]) setActiveId(plan.steps.at(-1)!.id);
   }, [plan.steps.length]);
 
-  function newStep(): string {
-    const r = addStep(d, plan.id);
-    commit(r.data, 'Этап ' + (plan.steps.length + 1) + ' добавлен');
+  function newStep(section: PlanSection): string {
+    const r = addStep(d, plan.id, section);
+    const n = r.data.plans.find((p) => p.id === plan.id)!.steps.findIndex((s) => s.id === r.id) + 1;
+    commit(r.data, 'Этап ' + n + ' добавлен ' + SECTIONS.find((x) => x.id === section)!.to);
     setActiveId(r.id);
     return r.id;
   }
 
-  /** Куда добавлять услугу: активный этап; если плана без этапов — новый этап. */
+  /** Куда добавлять услугу: активный этап; если плана без этапов — новый этап в терапии. */
   function targetStep(): string {
-    return active ? active.id : newStep();
+    return active ? active.id : newStep('ther');
   }
+  const totals = sectionTotals(plan);
 
   function toggle(n: number) {
     setSelected((s) => (s.includes(n) ? s.filter((x) => x !== n) : sortTeeth([...s, n])));
@@ -217,7 +224,7 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
             </button>
           );
         })}
-        <button type="button" class="pchip stage-chip add" onClick={newStep}>
+        <button type="button" class="pchip stage-chip add" onClick={() => setSheet({ kind: 'newStep' })}>
           + этап
         </button>
       </div>
@@ -251,21 +258,47 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
         {active ? 'Нажмите на зубы, потом выберите услугу — она добавится в этап ' + (activeIndex + 1) + '.' : 'Нажмите на зубы, потом выберите услугу.'}
       </p>
 
-      <div class="list" style={{ marginTop: 14 }}>
-        {plan.steps.map((s, i) => (
-          <StepCard
-            d={d}
-            step={s}
-            index={i}
-            active={s.id === active?.id}
-            onActivate={() => setActiveId(s.id)}
-            onItem={(item) => setSheet({ kind: 'item', teeth: item.teeth, item, stepId: s.id })}
-            onMenu={() => setSheet({ kind: 'step', step: s })}
-            onBook={() => setSheet({ kind: 'book', step: s })}
-            onCancel={(a) => setSheet({ kind: 'cancel', index: i, a })}
-          />
-        ))}
-      </div>
+      {SECTIONS.map((sec) => {
+        const t = totals.find((x) => x.id === sec.id);
+        if (!t) return null;
+        return (
+          <section class="plan-sec" aria-label={sec.label}>
+            <div class="plan-sec-head">
+              <i style={{ background: sec.color }} aria-hidden="true" />
+              <span class="plan-sec-name">{sec.label}</span>
+              <span class="plan-sec-cnt">
+                {t.steps} {t.steps === 1 ? 'этап' : t.steps < 5 ? 'этапа' : 'этапов'}
+              </span>
+              <b class="num nowrap">{rub(t.total)}</b>
+            </div>
+            <div class="list">
+              {plan.steps.map((s, i) =>
+                sectionOf(s) !== sec.id ? null : (
+                  <StepCard
+                    d={d}
+                    step={s}
+                    index={i}
+                    active={s.id === active?.id}
+                    onActivate={() => setActiveId(s.id)}
+                    onItem={(item) => setSheet({ kind: 'item', teeth: item.teeth, item, stepId: s.id })}
+                    onMenu={() => setSheet({ kind: 'step', step: s })}
+                    onBook={() => setSheet({ kind: 'book', step: s })}
+                    onCancel={(a) => setSheet({ kind: 'cancel', index: i, a })}
+                  />
+                ),
+              )}
+              <button type="button" class="plan-sec-add" onClick={() => newStep(sec.id)}>
+                + этап {sec.to}
+              </button>
+            </div>
+          </section>
+        );
+      })}
+      {totals.length === 0 && (
+        <button type="button" class="plan-sec-add" style={{ marginTop: 14 }} onClick={() => setSheet({ kind: 'newStep' })}>
+          + этап
+        </button>
+      )}
 
       {sum.steps > 0 && (
         <section class="hero" style={{ padding: '16px 20px', marginTop: 4 }} aria-label="Деньги по плану">
@@ -274,6 +307,13 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
             {rub(sum.remaining)}
           </div>
           <div class="rows">
+            {totals.length > 1 &&
+              totals.map((t) => (
+                <div>
+                  <span>{t.label}</span>
+                  <b>{rub(t.total)}</b>
+                </div>
+              ))}
             <div>
               <span>Итого по плану</span>
               <b>{rub(sum.total)}</b>
@@ -358,6 +398,27 @@ function PlanDetail({ d, plan }: { d: AppData; plan: Plan }) {
             close();
           }}
         />
+      )}
+      {sheet?.kind === 'newStep' && (
+        <Sheet title="Новый этап — в какой раздел?" onClose={close}>
+          <div class="sec-pick">
+            {SECTIONS.map((x) => (
+              <button
+                type="button"
+                class="sec-opt"
+                onClick={() => {
+                  newStep(x.id);
+                  close();
+                }}
+              >
+                <i style={{ background: x.color }} aria-hidden="true" />
+                <b>{x.label}</b>
+                <small>{x.hint}</small>
+              </button>
+            ))}
+          </div>
+          <p class="hint">Раздел этапа можно поменять потом в меню «⋯» этапа.</p>
+        </Sheet>
       )}
       {sheet?.kind === 'cancel' && (
         <Sheet
@@ -742,12 +803,29 @@ function StepMenu({ d, plan, step, onClose, onSave }: { d: AppData; plan: Plan; 
   return (
     <Sheet title={'Этап ' + (index + 1)} onClose={onClose}>
       <div class="btn-row">
-        <button type="button" class="btn" disabled={index <= 0} onClick={() => onSave(moveStep(d, plan.id, step.id, -1), 'Этап перемещён выше')}>
+        <button type="button" class="btn" disabled={index <= 0 || sectionOf(plan.steps[index - 1]!) !== sectionOf(step)} onClick={() => onSave(moveStep(d, plan.id, step.id, -1), 'Этап перемещён выше')}>
           ↑ Раньше
         </button>
-        <button type="button" class="btn" disabled={index >= plan.steps.length - 1} onClick={() => onSave(moveStep(d, plan.id, step.id, 1), 'Этап перемещён ниже')}>
+        <button type="button" class="btn" disabled={index >= plan.steps.length - 1 || sectionOf(plan.steps[index + 1]!) !== sectionOf(step)} onClick={() => onSave(moveStep(d, plan.id, step.id, 1), 'Этап перемещён ниже')}>
           ↓ Позже
         </button>
+      </div>
+      <div class="field" style={{ marginTop: 14 }}>
+        Раздел
+        <div class="sec-switch" role="radiogroup" aria-label="Раздел этапа">
+          {SECTIONS.map((x) => (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={sectionOf(step) === x.id}
+              class={'pchip' + (sectionOf(step) === x.id ? ' on' : '')}
+              onClick={() => (sectionOf(step) === x.id ? onClose() : onSave(setStepSection(d, plan.id, step.id, x.id), 'Этап перенесён ' + x.to))}
+            >
+              <i style={{ background: x.color }} aria-hidden="true" />
+              {x.label}
+            </button>
+          ))}
+        </div>
       </div>
       {booked && <p class="hint">Цена в уже созданной записи не меняется при правке этапа — её можно поправить в самой записи на экране «День».</p>}
       <button type="button" class="link-danger" onClick={() => setAskDelete(true)}>
