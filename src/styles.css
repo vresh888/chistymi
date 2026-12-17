@@ -509,9 +509,8 @@ dialog.xr-viewer .xr-actions .xr-del { color: #ffb3b3; }
 .cal { background: var(--tile); }
 .cal .cal-day:not(.on):not(.on-past) { background: #fff; }
 .cal .cal-day.today { box-shadow: 0 0 0 2px var(--tile), 0 0 0 4px var(--ink); }
-.cal .cal-num { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; }
-.cal .cal-num.ring { box-shadow: inset 0 0 0 2px currentColor; }
-.cal-legend i.num-ring { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink); }
+.cal .cal-day.visits::after { content: ''; position: absolute; inset: 6px; border-radius: 10px; box-shadow: inset 0 0 0 2px currentColor; pointer-events: none; }
+.cal-legend i.num-ring { width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 2px var(--ink); }
 
 /* Все всплывающие окна (решил владелец 17.12.2026): светло-серый фон, поля и плашки внутри белые,
    кнопка подтверждения зелёная (красная — если удаление), «Отмена» светло-красная, «Закрыть» белая. */

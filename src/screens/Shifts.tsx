@@ -55,15 +55,15 @@ export function ShiftsScreen() {
           {monthGrid(month).map((date) => {
             if (!date) return <span />;
             const on = marked.has(date);
-            const cls = ['cal-day', on && (date < today ? 'on-past' : 'on'), !on && date < today && 'past', date === today && 'today']
+            const cls = ['cal-day', on && (date < today ? 'on-past' : 'on'), !on && date < today && 'past', date === today && 'today', withVisits.has(date) && 'visits']
               .filter(Boolean)
               .join(' ');
             const label =
               shortDate(date) + (on ? ', смена' : '') + (withVisits.has(date) ? ', есть записи' : '') + (date === today ? ', сегодня' : '');
             return (
               <button type="button" class={cls} aria-pressed={on} aria-label={label} onClick={() => setAsk(date)}>
-                {/* Дни с записями — число в кружке (решил владелец 17.12.2026), раньше была точка. */}
-                <span class={withVisits.has(date) ? 'cal-num ring' : 'cal-num'}>{Number(date.slice(8))}</span>
+                {/* Дни с записями — рамка в форме кнопки внутри дня (решил владелец 17.12.2026), раньше была точка, потом кружок. */}
+                {Number(date.slice(8))}
               </button>
             );
           })}
