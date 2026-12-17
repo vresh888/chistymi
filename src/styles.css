@@ -497,3 +497,10 @@ dialog.xr-viewer .xr-actions .xr-del { color: #ffb3b3; }
 .month-rows .cost-btn:active { background: var(--line); }
 .cost-plus { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--navy, #0B1B33); color: #fff; font-size: 17px; font-weight: 600; line-height: 1; }
 .month-rows .cost-btn.cost-add { padding: 0 14px 0 6px; }
+
+/* «День»: кнопки «Мои пациенты» (золото сайта врача #D4B26A → #B08F45) и «Записать» (зелёная) во всю ширину */
+.day-acts { display: flex; gap: 10px; margin: 18px 0 0; }
+.day-acts .btn { flex: 1; min-height: 52px; border-radius: 16px; font-size: 16px; font-weight: 700; justify-content: center; }
+.btn-gold { background: linear-gradient(135deg, #d4b26a, #b08f45); color: #0b1b33; }
+.btn-green { background: var(--good); color: #fff; }
+.day-acts + .section-head { margin-top: 20px; }

@@ -184,19 +184,20 @@ export function DayScreen() {
         </div>
       )}
 
+      {/* Две длинные кнопки во всю ширину: «Мои пациенты» золотая, как на сайте врача, «Записать» зелёная (решил владелец 17.12.2026). */}
+      <div class="day-acts">
+        <button type="button" class="btn btn-gold" onClick={() => goToPatient(null)}>
+          Мои пациенты
+        </button>
+        {d.services.length > 0 && (
+          <button type="button" class="btn btn-green" onClick={() => setSheet({ kind: 'new' })}>
+            <IconPlus />
+            Записать
+          </button>
+        )}
+      </div>
       <div class="section-head">
         <h2>Записи: {active.length}</h2>
-        <div class="head-btns">
-          <button type="button" class="btn" onClick={() => goToPatient(null)}>
-            Пациенты
-          </button>
-          {d.services.length > 0 && (
-            <button type="button" class="btn btn-primary" onClick={() => setSheet({ kind: 'new' })}>
-              <IconPlus />
-              Записать
-            </button>
-          )}
-        </div>
       </div>
 
       {d.services.length === 0 ? (
