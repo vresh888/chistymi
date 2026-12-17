@@ -96,14 +96,16 @@ export function SummaryScreen() {
 
       <section class="panel">
         <h2>
-          {cov.remaining > 0
-            ? 'Аренда: осталось ' + rub(cov.remaining)
-            : 'Аренда ' + monthTitle(today.slice(0, 7)).toLowerCase() + ' покрыта' + (cov.surplus > 0 ? ', сверху ' + rub(cov.surplus) : '')}
+          Расходы за месяц
         </h2>
         <div class="meter"><i style={{ width: coveredPct + '%' }} /></div>
         <p class="hint">
-          Заработано на аренду {rub(Math.max(0, cov.earned))} из {rub(cov.fixedMonthly)} за {shiftsWord(cov.shiftsDone)}{cov.materials === undefined ? ' (материалы месяца ещё не внесены)' : ''}.
-          {cov.shiftsAhead > 0 ? ' Впереди ещё ' + shiftsWord(cov.shiftsAhead) + '.' : ''}
+          {/* «Расходы», а не «аренда»: сюда входят аренда и прочие месячные расходы с налогом (решил владелец 17.12.2026). */}
+          {cov.remaining > 0
+            ? 'Осталось до покрытия расходов ' + rub(cov.remaining) + ' из ' + rub(cov.fixedMonthly) + '.'
+            : 'Расходы ' + rub(cov.fixedMonthly) + ' покрыты' + (cov.surplus > 0 ? ', сверху ' + rub(cov.surplus) : '') + '.'}
+          {' Прошло ' + shiftsWord(cov.shiftsDone) + (cov.shiftsAhead > 0 ? ', впереди ещё ' + shiftsWord(cov.shiftsAhead) : '') + '.'}
+          {cov.materials === undefined ? ' Материалы месяца ещё не внесены.' : ''}
         </p>
       </section>
 
