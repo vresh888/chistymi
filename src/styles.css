@@ -329,8 +329,10 @@ input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--warn); }
 .pt-stats > div { background: var(--tile); border-radius: 16px; padding: 10px 12px; min-width: 0; }
 .pt-stats span { display: block; font-size: 12px; color: var(--dim); }
 .pt-stats b { display: block; font-size: 16px; margin-top: 2px; white-space: nowrap; }
-.pt-plan { background: linear-gradient(180deg, #f3f6fa, var(--gum)); border-radius: 22px; padding: 14px 16px; margin-bottom: 10px; }
+/* Карточка пациента: план светло-розовый, история зелёная (решил владелец 17.12.2026). */
+.pt-plan { background: linear-gradient(180deg, #fdf1f4, #f8e1e8); border-radius: 22px; padding: 14px 16px; margin-bottom: 10px; }
 .pt-plan-title { font-family: Unbounded, var(--font); font-size: 15px; }
+.pt-hist { background: #e3f3e8; }
 .pt-h { font-size: 18px; font-weight: 700; margin: 18px 4px 8px; }
 .hist { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 10px; width: 100%; padding: 11px 0; border-top: 1px solid var(--line2); text-align: left; font-size: 15px; align-items: start; }
 .hist:first-child { border-top: 0; }

@@ -317,9 +317,9 @@ function PatientCard({ d, p, today }: { d: AppData; p: Patient; today: string })
 
       <h2 class="pt-h">История{p.visits.length ? ' · ' + p.visits.length : ''}</h2>
       {p.visits.length === 0 ? (
-        <p class="empty">Визитов пока не было.</p>
+        <p class="empty pt-hist">Визитов пока не было.</p>
       ) : (
-        <div class="card" style={{ display: 'block', padding: '2px 16px' }}>
+        <div class="card pt-hist" style={{ display: 'block', padding: '2px 16px' }}>
           {p.visits.map((a) => (
             <HistoryRow d={d} a={a} today={today} />
           ))}
