@@ -143,7 +143,7 @@ export function SummaryScreen() {
         </div>
         {mr.materials === undefined && (
           <p class="warn-text" style={{ marginTop: 8 }}>
-            Материалы и лаборатория за {monthWord(month)} ещё не внесены — итог пока без них. Внесите одной суммой в конце месяца.
+            Материалы и лаборатория за {monthWord(month)} ещё не внесены — итог пока без них. Вносите покупки по мере трат — сумма сложится сама.
           </p>
         )}
       </section>

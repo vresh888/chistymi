@@ -153,7 +153,7 @@ export function DayScreen() {
       {closeMonth && (
         <div class="notice notice-warn">
           <span>
-            Конец месяца: внесите материалы и лабораторию за {monthWord(closeMonth)} одной суммой — тогда «Итоги» покажут, сколько вы заработали за месяц.
+            Конец месяца: внесите материалы и лабораторию за {monthWord(closeMonth)} — тогда «Итоги» покажут, сколько вы заработали за месяц.
           </span>
           <button type="button" class="btn btn-ghost" onClick={() => setMatOpen(true)}>
             Внести за {monthWord(closeMonth)}

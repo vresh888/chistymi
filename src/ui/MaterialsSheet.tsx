@@ -26,6 +26,8 @@ export function MaterialsSheet({ month, onClose }: { month: string; onClose: () 
   const [kind, setKind] = useState<CostItem['kind']>('materials');
   const [amount, setAmount] = useState(0);
   const [note, setNote] = useState('');
+  // Что убрать — спрашиваем «Да, убрать»; плашки «Отменить» нет (решил владелец 17.12.2026).
+  const [ask, setAsk] = useState<CostItem | 'all' | null>(null);
   const today = todayIso();
   // Покупку в текущем месяце датируем сегодня, в прошлом — последним днем того месяца.
   const date = today.startsWith(month) ? today : month + '-' + String(daysInMonth(month)).padStart(2, '0');
@@ -36,6 +38,7 @@ export function MaterialsSheet({ month, onClose }: { month: string; onClose: () 
     setNote('');
   };
   return (
+    <>
     <Sheet title={'Материалы и лаборатория за ' + monthWord(month)} subtitle="Вносите каждую покупку — сумма за месяц сложится сама." onClose={onClose}>
       <div class="grid2">
         <div class="pill" style={{ background: 'var(--tile)', margin: 0, flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
@@ -86,7 +89,7 @@ export function MaterialsSheet({ month, onClose }: { month: string; onClose: () 
                   type="button"
                   class="cost-del"
                   aria-label={'Убрать ' + KIND_WORD[i.kind].toLowerCase() + ' ' + rub(i.amount)}
-                  onClick={() => commit(removeMonthCost(data.value!, month, i.id), 'Убрано: ' + KIND_WORD[i.kind].toLowerCase() + ' ' + rub(i.amount))}
+                  onClick={() => setAsk(i)}
                 >
                   ×
                 </button>
@@ -99,15 +102,32 @@ export function MaterialsSheet({ month, onClose }: { month: string; onClose: () 
         <button
           type="button"
           class="link-danger"
-          onClick={() => {
-            commit(setMonthMaterials(d, month, null), 'Материалы и лаборатория за ' + monthWord(month) + ' убраны');
-            onClose();
-          }}
+          onClick={() => setAsk('all')}
         >
           Убрать все суммы за месяц
         </button>
       )}
     </Sheet>
+    {ask && (
+      <Sheet
+        title={ask === 'all' ? 'Убрать все суммы за ' + monthWord(month) + '?' : 'Убрать ' + KIND_WORD[ask.kind].toLowerCase() + ' ' + rub(ask.amount) + '?'}
+        subtitle={ask === 'all' ? 'Материалы ' + rub(current?.materials ?? 0) + ' и лаборатория ' + rub(current?.lab ?? 0) + ' пропадут, месяц снова будет «не внесён».' : (ask.date ? shortDate(ask.date) : 'Внесено раньше') + (ask.note ? ' · ' + ask.note : '') + '. Сумма за месяц уменьшится.'}
+        confirmLabel="Да, убрать"
+        danger
+        onClose={() => setAsk(null)}
+        onConfirm={() => {
+          if (ask === 'all') {
+            commit(setMonthMaterials(data.value!, month, null), 'Материалы и лаборатория за ' + monthWord(month) + ' убраны', false);
+            setAsk(null);
+            onClose();
+          } else {
+            commit(removeMonthCost(data.value!, month, ask.id), 'Убрано: ' + KIND_WORD[ask.kind].toLowerCase() + ' ' + rub(ask.amount), false);
+            setAsk(null);
+          }
+        }}
+      />
+    )}
+    </>
   );
 }
 
