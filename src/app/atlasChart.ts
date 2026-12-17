@@ -1,5 +1,4 @@
-// Схема зубов для PDF: контуры зубов из атласа Грея (atlasTeeth.ts), номера и метки работ поверх.
-// Отдельно от teeth.ts: контуры большие и грузятся только вместе с PDF.
+// Зубы из атласа Грея (atlasTeeth.ts): рисунок для PDF (sideChart) и расстановка для схемы в «Планах» (formulaTeeth).
 
 import { type AtlasTooth, MILK_TEETH, PERM_TEETH } from './atlasTeeth';
 import { type Mark, MARK_COLOR } from './teeth';
@@ -56,8 +55,12 @@ function marksSvg(p: Placed, marks: Mark[]): string {
   return s;
 }
 
-/** Линии внутри зуба, как на бланке: граница коронки и корня, у верхних моляров — развилка корней. */
+/** Линия внутри зуба, как на бланке: граница коронки и корня. */
 function innerSvg(p: Placed, milk: boolean): string {
+  return `<path d="${innerPath(p, milk)}" fill="none" stroke="${INK}" stroke-width="${LINE}"/>`;
+}
+
+function innerPath(p: Placed, milk: boolean): string {
   const [n, , , , x0, y0, x1, y1, , , cw, edges] = p.t;
   const d = n % 10;
   const molar = milk ? d >= 4 : d >= 6;
@@ -69,11 +72,11 @@ function innerSvg(p: Placed, milk: boolean): string {
   const X = (v: number) => (p.a + p.s * v).toFixed(0);
   const mid = (l + r) / 2;
   // Развилку корней внутри верхних моляров владелец попросил убрать (17.12.2026).
-  return `<path d="M${X(l)},${y} Q${X(mid)},${(y + toRoot * H * 0.07).toFixed(0)} ${X(r)},${y}" fill="none" stroke="${INK}" stroke-width="${LINE}"/>`;
+  return `M${X(l)},${y} Q${X(mid)},${(y + toRoot * H * 0.07).toFixed(0)} ${X(r)},${y}`;
 }
 
-/** Рисунок зубов для PDF (SVG-строка) с номерами и метками работ. */
-export function sideChart(marks: Map<number, Mark[]>, milk: boolean): { svg: string; width: number; height: number } {
+/** Все зубы челюстей на своих местах: слева правая сторона пациента, как врач его видит. */
+function placeAll(milk: boolean): { placed: Placed[]; mid: number } {
   const src = milk ? MILK_TEETH : PERM_TEETH;
   const X0 = Math.min(...src.map((t) => t[4]));
   const X1 = Math.max(...src.map((t) => t[6]));
@@ -94,6 +97,73 @@ export function sideChart(marks: Map<number, Mark[]>, milk: boolean): { svg: str
       placed.push({ n: mirrorNumber(n), t, a: mid - GAP / 2 + X0, s: -1, upper });
     }
   }
+  return { placed, mid };
+}
+
+/** Зуб для схемы в приложении: контур, линия «коронка/корень», рамка и коронка (в единицах рисунка). */
+export interface ChartTooth {
+  n: number;
+  upper: boolean;
+  /** Контур и его transform. */
+  d: string;
+  transform: string;
+  inner: string;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  /** Середина коронки и её ширина — для меток. */
+  cx: number;
+  cy: number;
+  cw: number;
+}
+
+/**
+ * Зубы двумя строками, как зубная формула в медкарте (выбрал владелец 17.12.2026),
+ * но настоящей формы — те же контуры атласа, что в PDF. rowGap — просвет между верхней и нижней строкой.
+ */
+export function formulaTeeth(milk: boolean, rowGap: number): { teeth: ChartTooth[]; mid: number } {
+  const all = placeAll(milk).placed;
+  // Ровные столбики, как в зубной формуле: каждый зуб по центру своего столбика, номера не слипаются.
+  const k = milk ? 5 : 8;
+  const col = Math.max(...all.map((p) => p.t[6] - p.t[4])) * 1.06;
+  const half = col * 0.3; // просвет между правой и левой половиной
+  const mid = k * col + half / 2;
+  const centerOf = (p: Placed) => p.a + (p.s * (p.t[4] + p.t[6])) / 2;
+  const placed: Placed[] = [];
+  for (const upper of [true, false]) {
+    const row = all.filter((p) => p.upper === upper).sort((a, b) => centerOf(a) - centerOf(b));
+    row.forEach((p, i) => {
+      const c = col * (i + 0.5) + (i >= k ? half : 0);
+      placed.push({ ...p, a: c - (p.s * (p.t[4] + p.t[6])) / 2 });
+    });
+  }
+  const teeth = placed.map((p): ChartTooth => {
+    const [, d, x, y, x0, y0, x1, y1, cx, cy, cw] = p.t;
+    const dy = p.upper ? 0 : rowGap;
+    const tr = p.s === 1 ? `translate(${p.a + x},${y + dy})` : `translate(${p.a - x},${y + dy}) scale(-1,1)`;
+    const l = p.a + p.s * x0, r = p.a + p.s * x1;
+    return {
+      n: p.n,
+      upper: p.upper,
+      d,
+      transform: tr,
+      inner: innerPath(p, milk),
+      left: Math.min(l, r),
+      right: Math.max(l, r),
+      top: y0 + dy,
+      bottom: y1 + dy,
+      cx: p.a + p.s * cx,
+      cy: cy + dy,
+      cw,
+    };
+  });
+  return { teeth, mid };
+}
+
+/** Рисунок зубов для PDF (SVG-строка) с номерами и метками работ. */
+export function sideChart(marks: Map<number, Mark[]>, milk: boolean): { svg: string; width: number; height: number } {
+  const { placed, mid } = placeAll(milk);
 
   let body = '';
   let minY = Infinity, maxY = -Infinity;
